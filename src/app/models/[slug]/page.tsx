@@ -4,6 +4,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import ImageSlot from '@/components/ImageSlot';
 import VehicleVisuals from '@/components/VehicleVisuals';
 import VariantCard from '@/components/VariantCard';
+import ModelCard from '@/components/ModelCard';
 import SpecificationAccordion from '@/components/SpecificationAccordion';
 import CTASection from '@/components/CTASection';
 import PortaAccessoryShowcase from '@/components/PortaAccessoryShowcase';
@@ -70,7 +71,10 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
     { id: 'sec-variants', label: 'ราคา' },
     { id: 'sec-specs', label: 'สเปก' },
     ...(isPorta ? [{ id: 'sec-faq', label: 'คำถามที่พบบ่อย' }] : []),
+    { id: 'sec-other-models', label: 'รุ่นอื่น' },
   ];
+
+  const otherVehicles = vehicles.filter((v) => v.slug !== vehicle.slug);
 
   /** Shared with the FAQPage schema below so markup always matches the visible section. */
   const portaFaq = [
@@ -274,6 +278,15 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
           </div>
         </section>
       ) : null}
+
+      <section id="sec-other-models" className="section" style={{ scrollMarginTop: 140 }}>
+        <h2 style={{ fontSize: 'clamp(23px,3vw,32px)', margin: '0 0 var(--space-6)' }}>รุ่นอื่นของ WULING</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 'var(--space-4)' }}>
+          {otherVehicles.map((v) => (
+            <ModelCard key={v.slug} vehicle={v} />
+          ))}
+        </div>
+      </section>
 
       <section style={{ padding: 'var(--space-6) 0 var(--space-8)' }}>
         <CTASection heading={`สนใจ ${vehicle.shortName}?`} />
