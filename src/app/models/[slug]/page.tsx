@@ -38,9 +38,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   if (vehicle.slug === 'mini-ev-gen5') {
     return {
-      title: 'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง วิ่งไกลสุด 301 กม.',
+      title: 'WULING MINI EV ราคาเริ่มต้น 309,990 บาท วิ่งไกลสุด 301 กม.',
       description:
-        'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง วิ่งไกลสุด 301 กม. (NEDC) 2 รุ่นย่อย LITE/PRO เตรียมเปิดตัวพร้อมราคาในงาน Motor Expo 2026 ที่ WULING CHONBURI ชลบุรี',
+        'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง ราคาเริ่มต้น 309,990 บาท (LITE) / 339,990 บาท (PRO) วิ่งไกลสุด 301 กม. (NEDC) จองได้แล้วที่ WULING CHONBURI ชลบุรี',
       alternates: { canonical: `/models/${vehicle.slug}` },
       ...(openGraph ? { openGraph } : {}),
     };

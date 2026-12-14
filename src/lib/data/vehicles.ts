@@ -415,12 +415,15 @@ export const vehicles: Vehicle[] = [
     slug: 'mini-ev-gen5',
     name: 'WULING MINI EV',
     shortName: 'MINI EV',
-    tagline: 'ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง เตรียมเปิดตัวในงานมหกรรมยานยนต์ครั้งที่ 43 (Motor Expo 2026)',
+    tagline: 'ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง',
     positioning: 'All-New Electric City Car',
     vehicleType: 'Mini EV',
     seats: '4',
-    startingPrice: null,
-    comingSoon: true,
+    // Official price revealed by the dealer (14 ธ.ค. 2569), ahead of Motor
+    // Expo 2026 — promo graphic headline figure "295,000 บาท" is a
+    // conditional/asterisked campaign price, not the real selling price;
+    // per explicit instruction, only the two real variant prices go here.
+    startingPrice: 309990,
     // Real dealer photos supplied 19-20 พ.ย. 2569 — replaces the pre-launch
     // silhouette teaser (mini-ev-gen5-hero.jpg, kept on disk but unused).
     // Hero/OG thumbnail is the branded cutout (dealer's own lime/white
@@ -452,9 +455,7 @@ export const vehicles: Vehicle[] = [
     interiorViews: miniEvGen5InteriorViews,
     // Specs revealed (19 พ.ย. 2569): confirmed via Autolifethailand.tv
     // ahead of the official Dec 2569 launch event — see the sourcing note
-    // on miniEvGen5SpecValues above. Only startingPrice/price stay null:
-    // the dealer has not confirmed a price, and the outlet's own "29x,xxx
-    // บาท" guess is explicitly not official — do not promote it here.
+    // on miniEvGen5SpecValues above.
     highlights: [
       { value: '301', unit: 'KM (NEDC)', label: 'ระยะทางวิ่งสูงสุด (รุ่น PRO)' },
       { value: '4', unit: 'SEATS', label: 'จำนวนที่นั่ง' },
@@ -467,14 +468,14 @@ export const vehicles: Vehicle[] = [
       {
         id: 'lite',
         name: 'LITE',
-        price: null,
-        features: ['แบตเตอรี่ 16.2 kWh', 'ระยะทาง 205 กม. (NEDC)', 'น้ำหนักตัวรถ 795 กก.', 'ราคาจะประกาศในงาน Motor Expo 2026'],
+        price: 309990,
+        features: ['แบตเตอรี่ 16.2 kWh', 'ระยะทาง 205 กม. (NEDC)', 'น้ำหนักตัวรถ 795 กก.'],
       },
       {
         id: 'pro',
         name: 'PRO',
-        price: null,
-        features: ['แบตเตอรี่ 25.1 kWh', 'ระยะทาง 301 กม. (NEDC)', 'น้ำหนักตัวรถ 865 กก.', 'ราคาจะประกาศในงาน Motor Expo 2026'],
+        price: 339990,
+        features: ['แบตเตอรี่ 25.1 kWh', 'ระยะทาง 301 กม. (NEDC)', 'น้ำหนักตัวรถ 865 กก.'],
       },
     ],
   },
