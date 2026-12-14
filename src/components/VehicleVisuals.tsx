@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Vehicle, COMING_SOON } from '@/lib/data/types';
-import { money, priceNote } from '@/lib/format';
+import { money } from '@/lib/format';
 import { track } from '@/lib/analytics';
 import PageIndexNav, { PageIndexItem } from './PageIndexNav';
 
@@ -76,8 +76,7 @@ export default function VehicleVisuals({
                 <b className="tnum" style={{ fontWeight: 600, fontSize: 24, color: 'var(--wl-lime)' }}>{COMING_SOON}</b>
               ) : (
                 <>
-                  เริ่มต้น <b className="tnum" style={{ fontWeight: 600, fontSize: 24, color: 'var(--wl-lime)' }}>{money(vehicle.startingPrice)}</b>{' '}
-                  <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>{priceNote}</span>
+                  เริ่มต้น <b className="tnum" style={{ fontWeight: 600, fontSize: 24, color: 'var(--wl-lime)' }}>{money(vehicle.startingPrice)}</b>
                 </>
               )}
             </p>

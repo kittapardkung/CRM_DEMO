@@ -17,8 +17,6 @@ export function money(amount: number | null | undefined): string {
   return '฿' + Math.round(amount).toLocaleString('en-US');
 }
 
-export const priceNote = isDemoPricing() ? '(ราคาสาธิต — รอยืนยันราคาจริง)' : '(ราคารอยืนยัน)';
-
 const THAI_MONTHS: Record<string, string> = {
   'ม.ค.': '01', 'ก.พ.': '02', 'มี.ค.': '03', 'เม.ย.': '04',
   'พ.ค.': '05', 'มิ.ย.': '06', 'ก.ค.': '07', 'ส.ค.': '08',
