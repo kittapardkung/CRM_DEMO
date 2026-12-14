@@ -420,10 +420,12 @@ export const vehicles: Vehicle[] = [
     vehicleType: 'Mini EV',
     seats: '4',
     // Official price revealed by the dealer (14 ธ.ค. 2569), ahead of Motor
-    // Expo 2026 — promo graphic headline figure "295,000 บาท" is a
-    // conditional/asterisked campaign price, not the real selling price;
-    // per explicit instruction, only the two real variant prices go here.
-    startingPrice: 309990,
+    // Expo 2026. Uses the regular (non-promo) prices — the promo graphic's
+    // "295,000 บาท" headline is a conditional/asterisked campaign price,
+    // and its "309,990/339,990" figures are a limited-time discount on
+    // top of these regular prices, not the base price. Per the dealer's
+    // own correction, 329,990/359,990 is what belongs here.
+    startingPrice: 329990,
     // Real dealer photos supplied 19-20 พ.ย. 2569 — replaces the pre-launch
     // silhouette teaser (mini-ev-gen5-hero.jpg, kept on disk but unused).
     // Hero/OG thumbnail is the branded cutout (dealer's own lime/white
@@ -468,13 +470,13 @@ export const vehicles: Vehicle[] = [
       {
         id: 'lite',
         name: 'LITE',
-        price: 309990,
+        price: 329990,
         features: ['แบตเตอรี่ 16.2 kWh', 'ระยะทาง 205 กม. (NEDC)', 'น้ำหนักตัวรถ 795 กก.'],
       },
       {
         id: 'pro',
         name: 'PRO',
-        price: 339990,
+        price: 359990,
         features: ['แบตเตอรี่ 25.1 kWh', 'ระยะทาง 301 กม. (NEDC)', 'น้ำหนักตัวรถ 865 กก.'],
       },
     ],
