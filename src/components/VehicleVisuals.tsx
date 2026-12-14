@@ -48,6 +48,14 @@ export default function VehicleVisuals({
       })
     : vehicle.exteriorViews;
 
+  // Full-bleed color showcase: prefers the front-3/4 shot for the selected
+  // color, falls back to any other confirmed angle of it. Naturally renders
+  // nothing for a vehicle/color with no real photo yet — no placeholder here.
+  const colorShowcaseSrc =
+    exteriorSrc[`front-34-${color.slug}`] ??
+    vehicle.exteriorViews.map((v) => exteriorSrc[`${v.slug}-${color.slug}`]).find((src) => src) ??
+    null;
+
   const openLightbox = () => dialogRef.current?.showModal();
   const closeLightbox = () => dialogRef.current?.close();
 
@@ -80,6 +88,32 @@ export default function VehicleVisuals({
                 </>
               )}
             </p>
+            {vehicle.highlights.length > 0 ? (
+              <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', marginBottom: 'var(--space-5)' }}>
+                {vehicle.highlights.slice(0, 2).map((h) => (
+                  <span
+                    key={h.label}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 14px',
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.16)',
+                      fontSize: 13,
+                      color: 'rgba(255,255,255,0.9)',
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--wl-lime)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
+                    </svg>
+                    <b className="tnum" style={{ fontWeight: 600, color: '#fff' }}>{h.value}{h.unit ? ` ${h.unit}` : ''}</b>
+                    <span>{h.label}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
               <Link href="/test-drive" className="btn btn-primary" onClick={() => track('click_test_drive')}>ทดลองขับ</Link>
               <Link
@@ -170,6 +204,47 @@ export default function VehicleVisuals({
             </button>
           ))}
         </div>
+        {colorShowcaseSrc ? (
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              aspectRatio: '21 / 9',
+              overflow: 'hidden',
+              borderRadius: 'var(--radius-lg)',
+              background: color.code,
+            }}
+          >
+            <Image
+              src={colorShowcaseSrc}
+              alt={`WULING ${vehicle.shortName} สี${color.name}`}
+              fill
+              sizes="(max-width: 1100px) 100vw, 1100px"
+              style={{ objectFit: 'cover' }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0) 55%)',
+              }}
+            />
+            <div style={{ position: 'absolute', left: 'clamp(16px,3vw,40px)', bottom: 'clamp(14px,2.5vw,28px)' }}>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 'clamp(28px,5vw,52px)',
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  color: '#fff',
+                  textShadow: '0 2px 12px rgba(0,0,0,0.35)',
+                }}
+              >
+                {color.name}
+              </p>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section id="sec-exterior" style={{ padding: 'var(--space-6) 0', scrollMarginTop: 140 }}>
