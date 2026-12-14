@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return {
       title: 'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง วิ่งไกลสุด 301 กม.',
       description:
-        'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ประตู 4 ที่นั่ง แบตเตอรี่ 16.2/25.1 kWh วิ่งไกลสุด 205/301 กม. (NEDC) 2 รุ่นย่อย LITE/PRO เตรียมเปิดตัวพร้อมราคาในงาน Motor Expo 2026 ธันวาคมนี้ ติดตามได้ที่ WULING CHONBURI ชลบุรี',
+        'WULING MINI EV ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง วิ่งไกลสุด 301 กม. (NEDC) 2 รุ่นย่อย LITE/PRO เตรียมเปิดตัวพร้อมราคาในงาน Motor Expo 2026 ที่ WULING CHONBURI ชลบุรี',
       alternates: { canonical: `/models/${vehicle.slug}` },
       ...(openGraph ? { openGraph } : {}),
     };
