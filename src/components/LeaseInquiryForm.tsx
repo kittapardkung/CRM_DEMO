@@ -10,6 +10,7 @@ import {
   leasePeriodOptions,
 } from '@/lib/data/lease';
 import { track } from '@/lib/analytics';
+import { dealer } from '@/lib/data/dealer';
 
 const initial = {
   company: '',
@@ -42,7 +43,6 @@ export default function LeaseInquiryForm() {
       return;
     }
     setError('');
-    track('lease_form_submit', { company: form.company, model: form.model, fleet_size: form.fleetSize });
 
     const note = [
       `บริษัท: ${form.company}`,
@@ -54,8 +54,9 @@ export default function LeaseInquiryForm() {
       form.message ? `ข้อความเพิ่มเติม: ${form.message}` : '',
     ].filter(Boolean).join(' / ');
 
+    let ok = false;
     try {
-      await fetch('/api/leads', {
+      const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -67,10 +68,17 @@ export default function LeaseInquiryForm() {
           note: `[Operating Lease] อีเมล: ${form.email || '—'} / ${note}`,
         }),
       });
+      ok = res.ok;
     } catch {
-      // Non-blocking — still show the success screen.
+      ok = false;
     }
 
+    if (!ok) {
+      setError(`ส่งข้อมูลไม่สำเร็จ กรุณาโทร ${dealer.phoneDisplay} หรือทัก LINE ${dealer.lineUrl}`);
+      return;
+    }
+
+    track('lease_form_submit', { model: form.model, fleet_size: form.fleetSize });
     setSent(true);
   }
 

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { vehicles } from '@/lib/data/vehicles';
 import { money } from '@/lib/format';
 import { track } from '@/lib/analytics';
+import { dealer } from '@/lib/data/dealer';
 
 const timeOptions = ['ช่วงเช้า 09:00–12:00', 'ช่วงบ่าย 13:00–16:00', 'ช่วงเย็น 16:00–18:00'];
 
@@ -31,10 +32,16 @@ export default function TestDriveForm() {
       return;
     }
     setError('');
-    track('submit_test_drive', { model });
 
+    const fullNote = [
+      `วันที่สะดวก: ${date || '—'} · ${time}`,
+      `จังหวัด: ${province || '—'}`,
+      note ? `ข้อความ: ${note}` : '',
+    ].filter(Boolean).join(' / ');
+
+    let ok = false;
     try {
-      await fetch('/api/leads', {
+      const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -45,13 +52,19 @@ export default function TestDriveForm() {
           accessoriesTotal: accessories ? accessoriesTotal : undefined,
           leadSource: 'website / test-drive',
           pageUrl: '/test-drive',
-          note,
+          note: fullNote,
         }),
       });
+      ok = res.ok;
     } catch {
-      // Non-blocking: still show the success screen — no CRM connected yet (§ lead_dest).
+      ok = false;
     }
 
+    if (!ok) {
+      setError(`ส่งข้อมูลไม่สำเร็จ กรุณาโทร ${dealer.phoneDisplay} หรือทัก LINE ${dealer.lineUrl}`);
+      return;
+    }
+    track('submit_test_drive', { model });
     setSent(true);
   }
 

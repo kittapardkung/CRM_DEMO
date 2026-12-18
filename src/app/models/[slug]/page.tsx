@@ -10,6 +10,8 @@ import CTASection from '@/components/CTASection';
 import PortaAccessoryShowcase from '@/components/PortaAccessoryShowcase';
 import CargoCapacitySection from '@/components/CargoCapacitySection';
 import VideoEmbed from '@/components/VideoEmbed';
+import InstallmentTable from '@/components/InstallmentTable';
+import { installments } from '@/lib/data/installments';
 import { vehicles, getVehicle } from '@/lib/data/vehicles';
 import { cargoShots, portaVideos } from '@/lib/data/accessories';
 import { resolveAsset } from '@/lib/assets';
@@ -46,6 +48,30 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       ...(openGraph ? { openGraph } : {}),
     };
   }
+  // Search Console (Sep–Dec 2569): DARION/BINGUO pages had thousands of
+  // impressions at ~1–2% CTR; searchers use "Starlight", "ราคา" and
+  // "ตารางผ่อน", so those words lead the title/description.
+  const modelMeta: Record<string, { title: string; description: string }> = {
+    darion: {
+      title: 'WULING STARLIGHT DARION EV ราคา 839,000 บาท ตารางผ่อน',
+      description:
+        'Starlight DARION EV MPV ไฟฟ้า 7 ที่นั่ง ราคา Comfort 839,000 / Premium 899,000 บาท วิ่งไกล 540 กม. (CLTC) ดูตารางผ่อน 48–84 งวด และนัดทดลองขับที่ WULING CHONBURI',
+    },
+    binguo: {
+      title: 'WULING BINGUO EV ราคา 399,000 บาท ตารางผ่อนทุกรุ่น',
+      description:
+        'WULING BINGUO EV รถไฟฟ้า 4 ที่นั่ง ราคา LITE 399,000 / PRO 429,000 บาท วิ่งไกล 333 กม. (CLTC) ดูตารางผ่อน ดาวน์ 8,888 บาท และนัดทดลองขับที่ WULING CHONBURI',
+    },
+    ekxion: {
+      title: 'WULING EKXION EV ราคา 799,000 บาท SUV ไฟฟ้า 7 ที่นั่ง',
+      description:
+        'WULING EKXION (Eksion EV) SUV ไฟฟ้า 3 แถว 7 ที่นั่ง ราคา Comfort 799,000 / Premium 859,000 บาท วิ่งไกล 530 กม. (CLTC) ดูตารางผ่อนที่ WULING CHONBURI',
+    },
+  };
+  const custom = modelMeta[vehicle.slug];
+  if (custom) {
+    return { ...custom, alternates: { canonical: `/models/${vehicle.slug}` }, ...(openGraph ? { openGraph } : {}) };
+  }
   return {
     title: `${vehicle.name} | ราคาและสเปก`,
     description: `${vehicle.name} ${vehicle.tagline} ดูราคา รุ่นย่อย สี และสเปกทั้งหมด`,
@@ -60,6 +86,7 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
   if (!vehicle) notFound();
 
   const isPorta = vehicle.slug === 'porta';
+  const installmentInfo = installments[vehicle.slug];
 
   const pageIndexItems = [
     { id: 'sec-colors', label: 'สี' },
@@ -69,6 +96,7 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
     { id: 'sec-interior', label: 'ภายใน' },
     ...(isPorta ? [{ id: 'sec-accessories', label: 'ของแต่ง' }, { id: 'sec-video', label: 'คลิป' }] : []),
     { id: 'sec-variants', label: 'ราคา' },
+    ...(installmentInfo ? [{ id: 'sec-installment', label: 'ตารางผ่อน' }] : []),
     { id: 'sec-specs', label: 'สเปก' },
     ...(isPorta ? [{ id: 'sec-faq', label: 'คำถามที่พบบ่อย' }] : []),
     { id: 'sec-other-models', label: 'รุ่นอื่น' },
@@ -256,6 +284,12 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
           ))}
         </div>
       </section>
+
+      {installmentInfo ? (
+        <section id="sec-installment" className="section" style={{ scrollMarginTop: 140 }}>
+          <InstallmentTable vehicle={vehicle} info={installmentInfo} />
+        </section>
+      ) : null}
 
       <section id="sec-specs" className="section" style={{ scrollMarginTop: 140 }}>
         <h2 style={{ fontSize: 'clamp(23px,3vw,32px)', margin: '0 0 var(--space-6)' }}>สเปกทั้งหมด</h2>

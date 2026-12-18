@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { dealer } from '@/lib/data/dealer';
-import { track } from '@/lib/analytics';
 
 /** Mobile-only sticky CTA bar (master prompt §4 / §36): โทร | LINE/ติดต่อ | ทดลองขับ. */
 export default function StickyMobileBar() {
   return (
     <div
       className="om-mob"
+      data-cta-location="sticky_mobile_bar"
       style={{
         position: 'fixed',
         left: 0,
@@ -22,13 +22,13 @@ export default function StickyMobileBar() {
         display: 'none',
       }}
     >
-      <a href={dealer.phoneHref} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => track('click_phone')}>
+      <a href={dealer.phoneHref} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
         โทร
       </a>
-      <Link href="/contact" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => track('click_contact')}>
+      <a href={dealer.lineUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
         LINE
-      </Link>
-      <Link href="/test-drive" className="btn btn-primary" style={{ flex: 1.2, justifyContent: 'center' }} onClick={() => track('click_test_drive')}>
+      </a>
+      <Link href="/test-drive" className="btn btn-primary" style={{ flex: 1.2, justifyContent: 'center' }}>
         ทดลองขับ
       </Link>
     </div>

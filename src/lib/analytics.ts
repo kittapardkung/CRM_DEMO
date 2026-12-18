@@ -24,6 +24,7 @@ export type TrackedEvent =
   | 'select_porta_package'
   | 'calculate_installment'
   | 'click_phone'
+  | 'click_line'
   | 'click_contact'
   | 'click_test_drive'
   | 'submit_test_drive'

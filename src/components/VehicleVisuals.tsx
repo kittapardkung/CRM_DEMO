@@ -107,7 +107,7 @@ export default function VehicleVisuals({
               </div>
             ) : null}
             <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-              <Link href="/test-drive" className="btn btn-primary" onClick={() => track('click_test_drive')}>ทดลองขับ</Link>
+              <Link href="/test-drive" className="btn btn-primary">ทดลองขับ</Link>
               <Link
                 href={`/test-drive?model=${encodeURIComponent(vehicle.name)}&note=${encodeURIComponent('ขอใบเสนอราคา ' + vehicle.name)}`}
                 className="btn btn-on-dark"

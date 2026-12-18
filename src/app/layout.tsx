@@ -5,6 +5,7 @@ import './globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import StickyMobileBar from '@/components/StickyMobileBar';
+import CtaTracker from '@/components/CtaTracker';
 import { dealer } from '@/lib/data/dealer';
 import { GA_MEASUREMENT_ID, SITE_URL } from '@/lib/seo';
 
@@ -115,6 +116,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main style={{ flex: '1 0 auto', width: '100%' }}>{children}</main>
         <Footer />
         <StickyMobileBar />
+        <CtaTracker />
       </body>
     </html>
   );
