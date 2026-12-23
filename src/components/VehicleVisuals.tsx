@@ -23,12 +23,18 @@ export default function VehicleVisuals({
   pageIndex,
   heroSrc = null,
   exteriorSrc = {},
+  headingDetail,
+  intro,
 }: {
   vehicle: Vehicle;
   pageIndex: PageIndexItem[];
   heroSrc?: string | null;
   /** Keyed by `${viewSlug}-${colorSlug}`. */
   exteriorSrc?: Record<string, string | null>;
+  /** Second, smaller line inside the h1: the words buyers search for. */
+  headingDetail?: string;
+  /** Replaces the tagline in the hero. */
+  intro?: string;
 }) {
   const [colorIndex, setColorIndex] = useState(0);
   const [extIndex, setExtIndex] = useState(vehicle.slug === 'darion' ? 0 : 1); // DARION leads with its featured Haze Grey studio shot
@@ -69,8 +75,16 @@ export default function VehicleVisuals({
         >
           <div style={{ position: 'relative', zIndex: 2 }}>
             <p style={{ margin: '0 0 var(--space-2)', fontSize: 12, letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--wl-lime)' }}>{vehicle.positioning}</p>
-            <h1 style={{ fontSize: 'clamp(34px,5vw,60px)', lineHeight: 1.1, margin: '0 0 var(--space-3)', color: '#fff' }}>{vehicle.shortName}</h1>
-            <p style={{ margin: '0 0 var(--space-4)', fontSize: 18, maxWidth: '36ch', color: 'rgba(255,255,255,0.78)' }}>{vehicle.tagline}</p>
+            <h1 style={{ fontSize: 'clamp(34px,5vw,60px)', lineHeight: 1.1, margin: '0 0 var(--space-3)', color: '#fff' }}>
+              {vehicle.shortName}
+              {headingDetail ? (
+                <>
+                  {' '}
+                  <span style={{ display: 'block', marginTop: 'var(--space-2)', fontSize: 'clamp(20px,2.4vw,28px)', lineHeight: 1.35 }}>{headingDetail}</span>
+                </>
+              ) : null}
+            </h1>
+            <p style={{ margin: '0 0 var(--space-4)', fontSize: 18, maxWidth: '36ch', color: 'rgba(255,255,255,0.78)' }}>{intro ?? vehicle.tagline}</p>
             <p style={{ margin: '0 0 var(--space-6)', fontSize: 16, color: 'rgba(255,255,255,0.78)' }}>
               {vehicle.comingSoon ? (
                 <b className="tnum" style={{ fontWeight: 600, fontSize: 24, color: 'var(--wl-lime)' }}>{COMING_SOON}</b>

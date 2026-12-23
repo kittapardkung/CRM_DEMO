@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Breadcrumb from '@/components/Breadcrumb';
 import ImageSlot from '@/components/ImageSlot';
@@ -15,6 +16,7 @@ import { cargoShots, portaVideos } from '@/lib/data/accessories';
 import { resolveAsset } from '@/lib/assets';
 import { dealer } from '@/lib/data/dealer';
 import { SITE_URL } from '@/lib/seo';
+import { money } from '@/lib/format';
 
 export function generateStaticParams() {
   return vehicles.map((v) => ({ slug: v.slug }));
@@ -30,9 +32,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return {
       // No own "| ชลบุรี" suffix here — the root layout's title template
       // already appends "| WULING CHONBURI", so one used to follow the other.
-      title: 'WULING PORTA EV รถตู้ทึบไฟฟ้าเพื่อธุรกิจ ราคา 659,000',
+      // Search Console (Nov–Dec 2569): "รถตู้ wuling / วู่หลิง" had 1,201
+      // impressions at 2.2% CTR, so those words lead the title and hero.
+      title: 'WULING PORTA EV รถตู้ไฟฟ้าวู่หลิง ตู้ทึบ ราคา 659,000 บาท',
       description:
-        'PORTA EV รถขนส่งไฟฟ้า ห้องบรรทุก 6.5 ลบ.ม. บรรทุกได้ 2 พาเลท วิ่งได้ 400 กม. ต่อการชาร์จ (CLTC) ราคาเริ่ม 659,000 บาท ทดลองขับถึงที่ ชลบุรี ศรีราชา พัทยา อมตะนคร',
+        'รถตู้ไฟฟ้า Wuling (วู่หลิง) PORTA EV ราคาเริ่ม 659,000 บาท ตู้ทึบ 2 ที่นั่ง บรรทุก 6.5 ลบ.ม. วิ่ง 400 กม. (CLTC) ทดลองขับที่ชลบุรี ศรีราชา พัทยา อมตะนคร',
       alternates: { canonical: `/models/${vehicle.slug}` },
       ...(openGraph ? { openGraph } : {}),
     };
@@ -85,6 +89,7 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
   if (!vehicle) notFound();
 
   const isPorta = vehicle.slug === 'porta';
+  const darion = getVehicle('darion');
 
   const pageIndexItems = [
     { id: 'sec-colors', label: 'สี' },
@@ -203,7 +208,14 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
     <div className="wrap">
       <Breadcrumb items={[{ label: 'หน้าแรก', href: '/' }, { label: 'รถยนต์', href: '/models' }, { label: vehicle.shortName }]} />
 
-      <VehicleVisuals vehicle={vehicle} pageIndex={pageIndexItems} heroSrc={heroSrc} exteriorSrc={exteriorSrc} />
+      <VehicleVisuals vehicle={vehicle} pageIndex={pageIndexItems} heroSrc={heroSrc} exteriorSrc={exteriorSrc}
+        {...(isPorta
+          ? {
+              headingDetail: 'รถตู้ไฟฟ้าวู่หลิง (WULING) ตู้ทึบสำหรับธุรกิจ',
+              intro: 'รถตู้ไฟฟ้า WULING แบบตู้ทึบ 2 ที่นั่ง พื้นที่บรรทุก 6.5 ลบ.ม. วิ่งได้ 400 กม. ต่อการชาร์จ (CLTC) ปรับพื้นที่ได้ตามงานของคุณ',
+            }
+          : {})}
+      />
 
       <section id="sec-highlights" className="section" style={{ scrollMarginTop: 140 }}>
         <h2 style={{ fontSize: 'clamp(23px,3vw,32px)', margin: '0 0 var(--space-6)' }}>ตัวเลขสำคัญ</h2>
@@ -289,6 +301,33 @@ export default async function ModelDetailPage({ params }: { params: Promise<{ sl
           สเปกอาจแตกต่างกันในแต่ละรุ่นย่อย ข้อมูลทั้งหมดรอยืนยันจากผู้จำหน่ายเว้นแต่ระบุไว้ว่ายืนยันแล้ว
         </p>
       </section>
+
+      {isPorta ? (
+        <section id="sec-van-models" className="section" style={{ scrollMarginTop: 140 }}>
+          <h2 style={{ fontSize: 'clamp(23px,3vw,32px)', margin: '0 0 var(--space-3)' }}>รถตู้ Wuling มีรุ่นไหนบ้าง</h2>
+          <p style={{ margin: '0 0 var(--space-6)', maxWidth: '60ch', color: 'var(--color-neutral-800)' }}>
+            รถตู้ไฟฟ้าวู่หลิงสำหรับขนของคือ PORTA EV ถ้าอยากได้รถที่นั่งได้หลายคน ให้ดู DARION EV ซึ่งเป็น MPV 7 ที่นั่ง
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 'var(--space-6)' }}>
+            <div style={{ borderTop: '1px solid var(--color-divider)', paddingTop: 'var(--space-4)' }}>
+              <h3 style={{ fontSize: 19, margin: '0 0 6px' }}>ขนของ: PORTA EV รถตู้ทึบ 2 ที่นั่ง</h3>
+              <p style={{ margin: 0, color: 'var(--color-neutral-800)' }}>
+                พื้นที่บรรทุก 6.5 ลบ.ม. วิ่งได้ 400 กม. (CLTC) ราคาเริ่มต้น {money(vehicle.startingPrice)}
+              </p>
+              <p style={{ margin: 'var(--space-3) 0 0' }}><Link href="#sec-variants">ดูราคา PORTA EV</Link></p>
+            </div>
+            {darion ? (
+              <div style={{ borderTop: '1px solid var(--color-divider)', paddingTop: 'var(--space-4)' }}>
+                <h3 style={{ fontSize: 19, margin: '0 0 6px' }}>นั่งทั้งครอบครัว: STARLIGHT DARION EV {darion.seats} ที่นั่ง</h3>
+                <p style={{ margin: 0, color: 'var(--color-neutral-800)' }}>
+                  รถ MPV ไฟฟ้า ไม่ใช่รถตู้ทึบ วิ่งได้ 540 กม. (CLTC) ราคาเริ่มต้น {money(darion.startingPrice)}
+                </p>
+                <p style={{ margin: 'var(--space-3) 0 0' }}><Link href="/models/darion">ดูรุ่น DARION EV</Link></p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {isPorta ? (
         <section id="sec-faq" className="section" style={{ scrollMarginTop: 140 }}>
