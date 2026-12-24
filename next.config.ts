@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
 
+// Showroom preview (public/showroom): on any non-production build, `/` and the
+// five model URLs serve the new design at their real addresses. Production
+// never gets these rewrites, so this file is safe even if merged early.
+const isPreview = process.env.VERCEL_ENV !== 'production';
+const showroomModels = 'porta|darion|binguo|ekxion|mini-ev-gen5';
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    if (!isPreview) return [];
+    return {
+      beforeFiles: [
+        { source: '/', destination: '/showroom/index.html' },
+        { source: `/models/:slug(${showroomModels})`, destination: '/showroom/models/:slug.html' },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+  async headers() {
+    if (!isPreview) return [];
+    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+  },
   images: {
     // Every real photo on the site is served through next/image (ImageSlot,
     // VehicleVisuals, the homepage hero) — this makes it hand each browser

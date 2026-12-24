@@ -60,6 +60,12 @@ export async function POST(request: NextRequest) {
     utmTerm: str(body.utmTerm, 200),
   };
 
+  // Forms on a preview deployment are only for trying the design: answer like
+  // the real one but save nothing, so test entries never reach the sales team.
+  if (process.env.VERCEL_ENV === 'preview') {
+    return NextResponse.json({ ok: true, leadId: lead.leadId, preview: true });
+  }
+
   const row = {
     lead_id: lead.leadId,
     lead_source: lead.leadSource,

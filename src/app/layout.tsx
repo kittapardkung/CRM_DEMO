@@ -103,6 +103,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
         />
+        {/* Preview visits must not count in the live GA4 numbers. */}
+        {process.env.VERCEL_ENV !== 'preview' && (<>
         <Script strategy="afterInteractive" src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
         <Script id="ga4-init" strategy="afterInteractive">
           {`
@@ -112,6 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             gtag('config', '${GA_MEASUREMENT_ID}');
           `}
         </Script>
+        </>)}
         <Header />
         <main style={{ flex: '1 0 auto', width: '100%' }}>{children}</main>
         <Footer />
