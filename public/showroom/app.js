@@ -36,15 +36,15 @@ function scenes() {
     const mid = innerHeight / 2; cur = secs.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; }); if (cur < 0) cur = secs.length - 1; links.forEach((a, i) => a.classList.toggle('on', i === cur)); $('secs').dataset.on = secs[cur].id; }, { threshold: [0, .1, .2, .36, .5, .7] });
   secs.forEach(s => io.observe(s)); stopScenes = () => io.disconnect();
 }
-// เมาส์และแทร็กแพด: หนึ่งครั้งไปหนึ่งหัวข้อ (มือถือใช้ scroll-snap ของเบราว์เซอร์)
+// เมาส์และแทร็กแพด: หนึ่งครั้งไปหนึ่งหัวข้อ
 const topOf = e => Math.round(e.getBoundingClientRect().top + scrollY);
 const stopsOf = () => slug === 'home' ? [...secs.map(topOf), document.documentElement.scrollHeight - innerHeight] : [...shots.map((_, i) => Math.round(i * step)), topOf($('rest'))];
 let turnEnd = 0, wT = 0, wD = 0;
-function page(dir) {
-  const y = scrollY, stops = stopsOf();
+function page(dir, ms = 950) {
+  const y = going() ? goTo : scrollY, stops = stopsOf();
   const to = dir > 0 ? stops.find(s => s > y + 8) : stops.findLast(s => s < y - 8); if (to === undefined) return false;
-  const i = stops.indexOf(to), from = secs[dir > 0 ? i - 1 : i]; if (from && from.offsetHeight > innerHeight + 8) { const edge = stops[secs.indexOf(from)] + from.offsetHeight - innerHeight; if (dir > 0 ? y < edge - 8 : y > edge + 8) { go(edge, 700); turnEnd = performance.now() + 700; return true; } }
-  go(to, 950); turnEnd = performance.now() + 950; return true;
+  const i = stops.indexOf(to), from = secs[dir > 0 ? i - 1 : i]; if (from && from.offsetHeight > innerHeight + 8) { const edge = stops[secs.indexOf(from)] + from.offsetHeight - innerHeight; if (dir > 0 ? y < edge - 8 : y > edge + 8) { const far = innerHeight * .8; go(dir > 0 ? Math.min(edge, y + far) : Math.max(edge, y - far), 700); turnEnd = performance.now() + 700; return true; } }
+  go(to, ms); turnEnd = performance.now() + ms; return true;
 }
 addEventListener('wheel', e => {
   if (!paged() || e.ctrlKey || !$('mega').hidden || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -57,16 +57,38 @@ addEventListener('keydown', e => { if (!paged() || !$('mega').hidden || e.target
 
 /* หยุดเลื่อนแล้วต้องลงตรงจุดที่ข้อความขึ้นเต็มเสมอ: ถ้าค้างระหว่างจุด ให้เลื่อนต่อไปจุดที่ใกล้ที่สุดในทิศที่กำลังไป */
 let touching = false, idleT = 0, y0 = 0, dirY = 0;
-const settleSoon = () => { clearTimeout(idleT); idleT = setTimeout(settle, 140); };
+// เครื่องที่เฟรมตกส่งเหตุการณ์เลื่อนมาช้า จึงต้องเห็นตำแหน่งนิ่งจริงหลายเฟรมก่อน ไม่อย่างนั้นจะไปขัดแรงเฉื่อยกลางทาง
+const settleSoon = () => { clearTimeout(idleT); idleT = setTimeout(() => { const y = scrollY; let k = 0; const f = () => { if (scrollY !== y) return settleSoon(); if (++k < 4) requestAnimationFrame(f); else settle(); }; requestAnimationFrame(f); }, 140); };
 function settle() {
   if (!paged() || touching || drag || document.documentElement.classList.contains('going')) return; const y = scrollY, st = stopsOf();
   if (slug === 'home') { const i = st.findLastIndex(s => s <= y + 2), s = secs[i]; if (!s || y + innerHeight <= st[i] + s.offsetHeight + 2) return; } else if (y >= st.at(-1) - 2) return;
   let a = 0, b = st.length - 1; st.forEach((s, i) => { if (s <= y) a = i; }); b = Math.min(a + 1, b); const lo = slug === 'home' && secs[a] ? Math.max(st[a], st[a] + secs[a].offsetHeight - innerHeight) : st[a]; const k = (y - lo) / (st[b] - lo || 1);
   const to = k < (dirY > 0 ? .2 : .8) ? lo : st[b]; if (Math.abs(to - y) > 2) go(to, 420);
 }
-addEventListener('scroll', () => { if (scrollY !== y0) dirY = scrollY - y0; y0 = scrollY; settleSoon(); }, { passive: true });
+addEventListener('scroll', () => { if (scrollY !== y0) dirY = scrollY - y0; y0 = scrollY; settleSoon(); if (!touching) { setOwn(); hold(); } }, { passive: true });
 addEventListener('touchstart', () => { touching = true; }, { passive: true });
 for (const e of ['touchend', 'touchcancel']) addEventListener(e, ev => { touching = ev.touches.length > 0; settleSoon(); }, { passive: true });
+
+/* มือถือ: หนึ่งปัดไปหนึ่งหัวข้อพอดี สคริปต์เป็นคนเลื่อนเอง ไม่ใช้แรงเฉื่อยของเบราว์เซอร์
+   (ส่วนรายละเอียดด้านล่างของหน้ารุ่นยังเลื่อนอิสระตามปกติ) */
+const html = document.documentElement; html.classList.toggle('touch', matchMedia('(any-pointer:coarse)').matches || navigator.maxTouchPoints > 0);
+const storyEnd = () => slug === 'home' ? Infinity : topOf($('rest'));
+const setOwn = () => html.classList.toggle('own', paged() && (going() ? goTo : scrollY) < storyEnd() - 2);
+let tch = null;
+addEventListener('touchstart', e => { setOwn(); tch = e.touches.length === 1 && paged() && $('mega').hidden && !e.target.closest('input,select,textarea') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, ax: 0 } : null; }, { passive: true });
+addEventListener('touchmove', e => {
+  if (!tch || e.touches.length > 1) return; const t = e.touches[0], dx = t.clientX - tch.x, dy = tch.y - t.clientY;
+  if (!tch.ax) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; const end = storyEnd(), y = going() ? goTo : scrollY;
+    tch.ax = Math.abs(dx) > Math.abs(dy) ? 'x' : y > end + 2 || y >= end - 2 && dy > 0 ? 'free' : 'y'; }
+  if (tch.ax !== 'y') return; if (e.cancelable) e.preventDefault();
+  if (!tch.done && Math.abs(dy) > 28) { tch.done = true; drag = null; page(Math.sign(dy), 720); }
+}, { passive: false });
+
+// แรงเฉื่อยจากส่วนรายละเอียดไหลขึ้นมาถึงช่วงปัดทีละหัวข้อ: จับให้ลงที่หัวข้อแรกที่เจอทันที
+function hold() {
+  const y = scrollY; if (slug === 'home' || !tch || going() || !paged() || y < 1 || y >= storyEnd() - 2) return;
+  const st = stopsOf(); if (st.some(s => Math.abs(s - y) < 2)) return; go(dirY > 0 ? st.find(s => s > y) : st.findLast(s => s < y), 420);
+}
 
 /* แถบหัวข้อและตัวเลือกสี */
 function topics() {
@@ -83,10 +105,10 @@ function topics() {
 }
 
 /* ---------- เลื่อนและเปลี่ยนหน้า ---------- */
-let anim = 0; const stopGo = () => { cancelAnimationFrame(anim); document.documentElement.classList.remove('going'); };
-function go(y, ms = 1200) { stopGo(); if (calm) return scrollTo(0, y); document.documentElement.classList.add('going'); const a = scrollY, t0 = performance.now(); const f = t => { const k = cl((t - t0) / ms), e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; scrollTo(0, a + (y - a) * e); if (k < 1) anim = requestAnimationFrame(f); else document.documentElement.classList.remove('going'); }; anim = requestAnimationFrame(f); }
+let anim = 0, goTo = 0; const going = () => document.documentElement.classList.contains('going'), stopGo = () => { cancelAnimationFrame(anim); document.documentElement.classList.remove('going'); };
+function go(y, ms = 1200) { stopGo(); if (calm) return scrollTo(0, y); document.documentElement.classList.add('going'); goTo = y; const a = scrollY, t0 = performance.now(); const f = t => { const k = cl((t - t0) / ms), e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; scrollTo(0, a + (y - a) * e); if (k < 1) anim = requestAnimationFrame(f); else { document.documentElement.classList.remove('going'); setOwn(); } }; anim = requestAnimationFrame(f); }
 const jump = e => go(e.getBoundingClientRect().top + scrollY - (slug === 'home' || e.id === 'detail' || e.id === 'contact' ? 0 : narrow() ? 130 : 145), 1100);
-for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, () => { if (e === 'touchstart' || !paged()) stopGo(); }, { passive: true });
+for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, () => { if (!paged() || e === 'touchstart' && goTo > storyEnd() + 2) stopGo(); }, { passive: true });
 
 const pages = new Map([[slug, { html: main.innerHTML, title: document.title, root: ROOT }]]);
 const WEB = 'web' in document.documentElement.dataset; // บนระบบเว็บจริงใช้ URL จริง (/ และ /models/รุ่น) ส่วนในไฟล์ตัวอย่างใช้ #รุ่น
@@ -153,12 +175,22 @@ const pose = c => tall() ? c.port : c.desk;
 function lineupCam() {
   const c = baseCam(); if (slug !== 'home') return c;
   const k = cl(scrollY / innerHeight), e = main.querySelector('#contact'), f = e ? ss(0, 1, 1 - cl(e.getBoundingClientRect().top / innerHeight)) : 0; endK += (f - endK) * .06; if (f === 0) endK = 0;
-  if (f > 0) { c.ny = tall() ? -.42 : -.66; c.x += (1 - endK) * 7; c.fx += (1 - endK) * 3; c.dist *= mix(1.35, tall() ? 1.25 : 1.02, endK); c.y += (1 - endK) * 2.5; } else { c.dist *= 1 - k * .22; c.y += k * .8; }
+  if (f > 0) { c.ny = tall() ? (innerHeight < 760 ? -1.1 : -.42) : -.66; c.x += (1 - endK) * 7; c.fx += (1 - endK) * 3; c.dist *= mix(1.35, tall() ? 1.25 : 1.02, endK); c.y += (1 - endK) * 2.5; } else { c.dist *= 1 - k * .22; c.y += k * .8; }
   return c;
 }
 let endK = 0;
+// จอแนวตั้ง: วางกลุ่มรถไว้กลางช่องระหว่างข้อความหัวเรื่องกับขอบล่างที่มองเห็นจริง ไม่ว่าจอสูงเท่าไร
+let fit = { k: '' };
+function tallCam() {
+  const t = $('hero')?.querySelectorAll(':scope>p'), tb = t?.length ? t[t.length - 1].offsetTop + t[t.length - 1].offsetHeight : fit.tb || 210, k = innerWidth + '/' + innerHeight + '/' + tb;
+  const at = (dist, ny) => ({ x: 0, y: 6, dist, z: 0, fx: 0, fy: 6, nx: 0, ny }); if (fit.k === k) return at(fit.dist, fit.ny);
+  let dist = Math.max(S.distFor(7.5), 28), ny = .42; const top = tb + 14, room = innerHeight - 74 - top, vh = $('gl').clientHeight || innerHeight;
+  for (let i = 0; i < 4; i++) { S.camera(at(dist, ny)); let a = 1e9, b = -1e9; for (const c of CARS) { const o = pose(c), v = S.views[c.views[0]]; a = Math.min(a, S.project(o[0], v.cb * v.H * .95, o[1])[1]); b = Math.max(b, S.project(o[0], -.16, o[1])[1] + 34); }
+    if (b - a > room * 1.01) { dist *= (b - a) / room; continue; } ny += (((a + b) / 2) - (top + room / 2)) / vh * 2; }
+  fit = { k, tb, dist, ny }; return at(dist, ny);
+}
 function baseCam() {
-  if (tall()) return { x: 0, y: 6, dist: Math.max(S.distFor(7.5), 28), z: 0, fx: 0, fy: 6, nx: 0, ny: .42 };
+  if (tall()) return tallCam();
   const d = Math.max(S.distFor(16.9), 13); return { x: 0, y: 1.55, dist: d, z: 0, fx: 0, fy: .75, nx: 0, ny: S.aspect > 1.5 ? -.20 : -.12 };
 }
 function shotCam(s) {
@@ -171,8 +203,8 @@ const lerpCam = (a, b, t) => { const o = {}; for (const k in a) o[k] = k === 'di
 
 /* ---------- วาดหนึ่งเฟรม ---------- */
 let time = 0; const hv = CARS.map(() => 0), YM = .36;
-function frame(dt) {
-  time += dt; const target = slug === 'home' ? 0 : cl(scrollY / step, 0, n - 1); sy += (target - sy) * (calm ? 1 : 1 - Math.exp(-dt * 7.5)); if (Math.abs(target - sy) < .0004) sy = target;
+function frame(dt, real = dt) {
+  time += dt; const target = slug === 'home' ? 0 : cl(scrollY / step, 0, n - 1); sy += (target - sy) * (calm ? 1 : 1 - Math.exp(-real * (going() ? 16 : 9))); if (Math.abs(target - sy) < .0004) sy = target;
   if (intro.t < 1) { intro.t = Math.min(1, intro.t + dt / 1.7); const k = intro.t, z = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; intro.v = mix(intro.a, intro.b, z); }
   p = Math.min(n, intro.v + sy); fly(p);
   ptr.sx += (ptr.x - ptr.sx) * (1 - Math.exp(-dt * 3)); ptr.sy += (ptr.y - ptr.sy) * (1 - Math.exp(-dt * 3)); 
@@ -217,7 +249,7 @@ function frame(dt) {
 /* การ์ดเรื่องราว ทำงานได้เองแม้ฉาก 3 มิติยังโหลดไม่เสร็จ */
 function fly(p) {
   const pa = n && slug !== 'home' ? ss(-.65, -.05, p - n) : 0;
-  cards.forEach((el, k) => { const d = p - (k + 1), a = k === n - 1 ? ss(-.34, -.08, d) : 1 - ss(.16, .36, Math.abs(d)); el.style.visibility = a > .01 ? 'visible' : 'hidden'; el.style.opacity = a; el.style.transform = narrow() ? `translateY(${((1 - a) * 34).toFixed(1)}px)` : `translateY(calc(-50% + ${(-d * 90 * (a < 1 ? 1 : .3)).toFixed(1)}px))`; });
+  cards.forEach((el, k) => { const d = p - (k + 1), a = k === n - 1 ? ss(-.34, -.08, d) : 1 - ss(.24, .44, Math.abs(d)); el.style.visibility = a > .01 ? 'visible' : 'hidden'; el.style.opacity = a; el.style.transform = narrow() ? `translateY(${((1 - a) * 34).toFixed(1)}px)` : `translateY(calc(-50% + ${(-d * 90 * (a < 1 ? 1 : .3)).toFixed(1)}px))`; });
   const pn = $('podn'); if (pn) pn.style.opacity = ss(.8, 1, pa) * (narrow() ? 0 : 1);
   const now = Math.round(p); dots.forEach((b, k) => b.classList.toggle('on', k + 1 === now));
   const u = ss(.5, .8, p); $('back').style.visibility = $('rail').style.visibility = u > .01 ? 'visible' : 'hidden'; $('back').style.opacity = u; $('rail').style.opacity = u * (narrow() ? 1 - pa : 1);
@@ -231,8 +263,8 @@ function loop(t) {
   const low = main.querySelector(slug === 'home' ? '#lineup' : '#detail').getBoundingClientRect().top, end = slug === 'home' ? $('contact').getBoundingClientRect().top : 1e6;
   $('nav').classList.toggle('solid', low < 80 && end > 80); if (low < -40 && end > innerHeight + 40) return;
   if (!S) { if (slug !== 'home') { layout(); sy += (cl(scrollY / step, 0, n - 1) - sy) * (1 - Math.exp(-dt * 7.5)); fly(p = 1 + sy); } return; }
-  if (raw < .3) { slow = mix(slow, raw, .05); if (++cnt > 50 && slow > .030 && (S.dpr > 1 || S.skyMoving)) { if (S.dpr > 1) S.lower(); else S.moveSky(false); cnt = 0; slow = .016; } }
-  frame(dt);
+  if (raw < .3) { slow = mix(slow, raw, .05); if (++cnt > 50 && slow > .024 && (S.dpr > 1 || S.skyMoving)) { if (S.dpr > 1) S.lower(); else S.moveSky(false); cnt = 0; slow = .016; } }
+  frame(dt, Math.min(raw, .3));
 }
 addEventListener('resize', () => { if (S) S.size(); layout(); document.documentElement.classList.toggle('paged', paged()); });
 const setTest = () => { window.__sky = t => S.render(t, t); window.__go = (x, t = 1) => { if (slug === 'home') { intro.v = 0; } else { intro.v = Math.min(1, x); sy = Math.max(0, x - 1); scrollTo(0, sy * step); } intro.t = 1; time = t; frame(0); }; window.__st = () => ({ n, step, slug, p }); window.__ang = a => { ang = a; }; running = false; };
@@ -247,7 +279,7 @@ async function start3d() {
   } catch (err) { console.warn('3D', err); document.body.classList.add('no3d'); }
 }
 history.scrollRestoration = 'manual'; Object.assign(intro, { v: slug === 'home' ? 0 : 1 }); build(); fly(p = intro.v);
-requestAnimationFrame(t => { last = t; loop(t); });
+setOwn(); requestAnimationFrame(t => { last = t; loop(t); });
 const h0 = location.hash.slice(1); if (CARS.some(c => c.slug === h0) && h0 !== slug) await open(h0, false); else if ($(h0)) setTimeout(() => jump($(h0)), 60);
 // ให้ข้อความและภาพนิ่งขึ้นก่อน แล้วค่อยโหลด 3 มิติ เครื่องที่ประหยัดเน็ตจะเห็นภาพนิ่งแทน
 const idle = window.requestIdleCallback || (f => setTimeout(f, 200)), boot = () => idle(() => setTimeout(start3d, window.__test ? 0 : 300), { timeout: 2500 });

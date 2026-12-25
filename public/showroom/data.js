@@ -9,7 +9,7 @@ export const SITE = 'https://wulingjtgroup.com';
 export const CARS = [
   {
     id: 'mini', slug: 'mini-ev-gen5', name: 'MINI EV', full: 'WULING MINI EV', kind: 'ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง', from: 329990, h: 1.66,
-    desk: [-6.1, 0.5], port: [-1.95, 0], views: ['mini', 'm_f34r', 'm_rear', 'm_r34', 'm_side'],
+    desk: [-6.1, 0.5], port: [-2.0, -2.2], views: ['mini', 'm_f34r', 'm_rear', 'm_r34', 'm_side'],
     trims: [['LITE', 329990, 'แบตเตอรี่ 16.2 kWh วิ่ง 205 กม. (NEDC)'], ['PRO', 359990, 'แบตเตอรี่ 25.1 kWh วิ่ง 301 กม. (NEDC)']],
     facts: [['301 กม.', 'ระยะวิ่ง PRO (NEDC)'], ['4', 'ที่นั่ง'], ['25.1 kWh', 'แบตเตอรี่ PRO'], ['35 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -27,7 +27,7 @@ export const CARS = [
   },
   {
     id: 'porta', slug: 'porta', name: 'PORTA EV', full: 'WULING PORTA EV', kind: 'รถตู้ไฟฟ้าเพื่อธุรกิจ', from: 659000, h: 2.12,
-    desk: [-3.35, -1.0], port: [-2.5, -16], views: ['porta'],
+    desk: [-3.35, -1.0], port: [-2.6, -20], views: ['porta'],
     trims: [['Standard', 659000, 'พื้นที่บรรทุก 6.5 ลบ.ม. รับประกันแบตเตอรี่ 5 ปี / 200,000 กม.']],
     facts: [['400 กม.', 'ระยะวิ่ง (CLTC)'], ['6.5 ลบ.ม.', 'พื้นที่บรรทุก'], ['1,249 กก.', 'น้ำหนักบรรทุกสูงสุด'], ['30 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -47,7 +47,7 @@ export const CARS = [
   },
   {
     id: 'darion', slug: 'darion', name: 'DARION', full: 'WULING STARLIGHT DARION EV', kind: 'MPV ไฟฟ้า 7 ที่นั่ง', from: 839000, h: 1.96,
-    desk: [0, 1.2], port: [0, 8.6], views: ['d_f34', 'd_front', 'd_f34r', 'd_r34'],
+    desk: [0, 1.2], port: [0, 9], views: ['d_f34', 'd_front', 'd_f34r', 'd_r34'],
     trims: [['Comfort', 839000, 'Captain Seat แถวสอง จอกลาง 12.8 นิ้ว ADAS Level-2'], ['Premium', 899000, 'ประตูสไลด์ไฟฟ้า 2 ฝั่ง ซันรูฟไฟฟ้า กล้อง 360 องศา']],
     facts: [['540 กม.', 'ระยะวิ่ง (CLTC)'], ['7', 'ที่นั่ง'], ['69.2 kWh', 'แบตเตอรี่'], ['20 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -67,7 +67,7 @@ export const CARS = [
   },
   {
     id: 'eksion', slug: 'ekxion', name: 'EKXION', full: 'WULING EKXION', kind: 'SUV ไฟฟ้า 3 แถว 7 ที่นั่ง', from: 799000, h: 1.96,
-    desk: [3.8, -1.0], port: [2.5, -16], views: ['eksion'],
+    desk: [3.8, -1.0], port: [2.6, -20], views: ['eksion'],
     trims: [['Comfort', 799000, 'ระบบเชื่อมต่อสมาร์ตโฟน กล้องมองหลัง'], ['Premium', 859000, 'ระบบ ADAS จอคู่ ชุดแต่งรอบคัน']],
     facts: [['530 กม.', 'ระยะวิ่ง (CLTC)'], ['69.2 kWh', 'แบตเตอรี่ LFP'], ['310 Nm', 'แรงบิดสูงสุด'], ['20 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -79,7 +79,7 @@ export const CARS = [
   },
   {
     id: 'binguo', slug: 'binguo', name: 'BINGUO', full: 'WULING BINGUO', kind: 'รถไฟฟ้าในเมือง 4 ที่นั่ง', from: 399000, h: 1.68,
-    desk: [6.55, 0.5], port: [1.95, 0], views: ['binguo'],
+    desk: [6.55, 0.5], port: [2.0, -2.2], views: ['binguo'],
     trims: [['LITE', 399000, 'กระจกมองข้างปรับไฟฟ้า'], ['PRO', 429000, 'จอคู่ 10.25 นิ้ว รองรับ Apple CarPlay และ Android Auto']],
     facts: [['333 กม.', 'ระยะวิ่ง (CLTC)'], ['4', 'ที่นั่ง'], ['31.9 kWh', 'แบตเตอรี่ LFP'], ['35 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
