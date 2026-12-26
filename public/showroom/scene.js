@@ -136,7 +136,7 @@ export async function createScene(canvas, meta, CARS, load) {
   let vw = 1, vh = 1;
   const size = () => { vw = innerWidth; vh = canvas.clientHeight || innerHeight; R.setPixelRatio(dpr); R.setSize(vw, vh, false); const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr); rt.setSize(Math.round(pw * .6), Math.round(ph * .6)); res.value.set(pw, ph); };
   size();
-  const v3 = new T.Vector3();
+  const v3 = new T.Vector3(), lookM = new T.Matrix4();
   return {
     views, solids, solid, size, get skyMoving() { return skyOn; }, moveSky(on) { skyOn = on; }, get dpr() { return dpr; }, lower() { if (dpr > 1) { dpr = Math.max(1, dpr - .35); size(); } },
     ring(x, z, s = 1) { const r = rings.reduce((a, b) => (a.w === 0 ? a : b.w === 0 ? b : a.z > b.z ? a : b)); r.set(x, z, 0.001, s); },
@@ -146,6 +146,12 @@ export async function createScene(canvas, meta, CARS, load) {
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
     // กล้องอิสระ (มุมภายในรถและดูรอบคัน): ตำแหน่งและจุดมองจริงในฉาก
     look(pos, tgt, fov, up = 0) { cam.fov = fov; cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.projectionMatrix.elements[9] -= up;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
+    // ผสมสองมุมกล้อง: {c} = กล้องนอกรถแบบเดิม, {pos,tgt,fov,sx,sy} = กล้องในรถ
+    blend(a, b, t) {
+      const g = o => { if (!o.c) { lookM.lookAt(o.pos, o.tgt, cam.up); return { P: o.pos.clone(), Q: new T.Quaternion().setFromRotationMatrix(lookM), f: o.fov, x: o.sx, y: o.sy }; }
+        const c = o.c, h = Math.tan(FOV * Math.PI / 360) * c.dist; return { P: new T.Vector3(c.x, c.y, c.z + c.dist), Q: new T.Quaternion(), f: FOV, x: (c.fx - c.x) / (h * vw / vh) - c.nx, y: (c.fy - c.y) / h - c.ny }; };
+      const A = g(a), B = g(b); cam.position.lerpVectors(A.P, B.P, t); cam.quaternion.slerpQuaternions(A.Q, B.Q, t); cam.fov = mix(A.f, B.f, t); cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.projectionMatrix.elements[8] += mix(A.x, B.x, t); cam.projectionMatrix.elements[9] += mix(A.y, B.y, t);
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
     set inside(v) { hideSolids = v; },
     project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x * .5 + .5) * vw, (.5 - v3.y * .5) * vh]; },
