@@ -169,3 +169,14 @@ body #secs#secs{display:none}
 .anim #articles:not(.in) article:nth-child(2){transform:translateX(-60%) rotate(6deg)}.anim #articles:not(.in) article:nth-child(1){transform:rotate(-9deg) scale(.9)}
 #hm #contact{grid-template-columns:1fr;padding:84px 20px 24px;gap:12px;background:linear-gradient(rgba(14,66,140,.82),rgba(14,66,140,.62) 60%,transparent 82%)}#hm #contact p{font-size:16px;line-height:1.5}#hm #contact>div:first-child>div{margin-top:12px}#hm #contact dl{gap:6px}#hm #contact dd{line-height:1.45}#hm #contact .tel{font-size:34px}#hm #contact .tools{gap:0 18px;font-size:15px}#hm #contact .tools a{min-height:38px}#hm #contact .tools a:nth-child(n){flex:none}}
 #hero{position:relative}#hero::after{content:"";position:absolute;left:50%;bottom:calc(20px + 100lvh - 100svh);width:2px;height:40px;border-radius:2px;background:linear-gradient(#fff 45%,rgba(255,255,255,.25) 0) 0 0/100% 220%;animation:cue 1.9s cubic-bezier(.6,0,.2,1) infinite}@keyframes cue{from{background-position:0 100%}to{background-position:0 -20%}}
+
+/* ---------- ดูรถ 3 มิติเต็มจอ ---------- */
+#exgo{width:100%;margin-top:12px}#exgo:disabled{background:#e4eef8;color:var(--soft);cursor:default}.ainote{font-size:14px!important;line-height:1.4}
+.exp #main,.exp #foot,.exp #back,.exp #rail,.exp #podn,.exp #imgs{visibility:hidden!important}.exp #cards *{visibility:hidden!important}.exp #stage{touch-action:none!important;cursor:grab}.exp{overflow:hidden}
+#ex{position:fixed;inset:0;z-index:55;pointer-events:none;color:#fff}#ex button{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:22px;font-weight:500;font-size:15px;white-space:nowrap}
+#exout{position:absolute;top:94px;left:max(16px,calc(50% - 590px));display:flex;align-items:center;gap:8px;background:rgba(18,56,108,.72);border:1px solid rgba(255,255,255,.26)}
+#ex>div{position:absolute;left:0;right:0;bottom:0;padding:44px 12px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;background:linear-gradient(transparent,rgba(8,34,74,.62) 45%)}
+#ex p{font-size:14px;line-height:1.45;text-align:center;max-width:46ch;text-wrap:balance}#ex [role=group]{display:flex;gap:6px;max-width:100%}
+#ex [data-v]{background:rgba(255,255,255,.94);color:var(--ink)}#ex [data-d]{background:rgba(18,56,108,.72);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}#ex [aria-pressed=true]{background:var(--lime);color:var(--ink);box-shadow:none}
+@media(max-width:820px),(max-aspect-ratio:1/1){#exout{top:76px;left:16px}#exgo{margin-top:8px;min-height:44px}.card.pod .ainote{margin-top:0;margin-bottom:8px}.card.pod:has(#exgo) .promo{display:none}}
+@media(max-width:380px){#ex button{padding:0 12px}}

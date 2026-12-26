@@ -126,22 +126,35 @@ export async function createScene(canvas, meta, CARS, load) {
     v.set = (x, y, z, a, yaw, order, sx = 1, edge = 0, side = 0) => { g.visible = a > .003 && v.ready; if (!g.visible) return; g.position.set(x, y, z); g.scale.x = sx; U.uD.value = Math.max(2, cam.position.z - z); U.uEye.value = cam.position.y - y; U.uEx.value = (cam.position.x - x) * .72 / sx; U.uW.value.set(edge, side); U.uA.value = a; shUA.value = a * .62; U.uYaw.value = yaw; body.renderOrder = order + .5; sh.renderOrder = order; refl.renderOrder = order - 60; };
     v.pt = (u, w) => [(u - .5) * W, (cb - w) * H];
   }
+  // รถ 3 มิติจริง (GLB) ใช้แทนรูปของรุ่นนั้น โหลดทีหลังรูปเสมอ
+  const solids = {}; let hideSolids = false;
+  async function solid(car, kind, progress) {
+    const d = car.d3, { loadCar } = await import('./car3d.js'); const url = canvas.ownerDocument.documentElement.dataset.root + d[kind];
+    const o = await loadCar({ R, scene, skyT, url, height: car.h, base: d.base, mobile, aniso, progress }); if (!rt.depthBuffer) { rt.depthBuffer = true; rt.dispose(); }
+    o.kind = kind; o.mix = 0; const old = solids[car.id]; if (old) { o.mix = 1; old.holder.visible = false; old.gone = true; scene.remove(old.holder); old.holder.traverse(m => { m.geometry?.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) m.material?.[k]?.dispose(); m.material?.dispose?.(); }); } return solids[car.id] = o;
+  }
   let vw = 1, vh = 1;
   const size = () => { vw = innerWidth; vh = canvas.clientHeight || innerHeight; R.setPixelRatio(dpr); R.setSize(vw, vh, false); const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr); rt.setSize(Math.round(pw * .6), Math.round(ph * .6)); res.value.set(pw, ph); };
   size();
   const v3 = new T.Vector3();
   return {
-    views, size, get skyMoving() { return skyOn; }, moveSky(on) { skyOn = on; }, get dpr() { return dpr; }, lower() { if (dpr > 1) { dpr = Math.max(1, dpr - .35); size(); } },
+    views, solids, solid, size, get skyMoving() { return skyOn; }, moveSky(on) { skyOn = on; }, get dpr() { return dpr; }, lower() { if (dpr > 1) { dpr = Math.max(1, dpr - .35); size(); } },
     ring(x, z, s = 1) { const r = rings.reduce((a, b) => (a.w === 0 ? a : b.w === 0 ? b : a.z > b.z ? a : b)); r.set(x, z, 0.001, s); },
     // cam = {x,y,dist,z} , target ndc ของจุดเล็ง
-    camera(c) { cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + c.dist); cam.updateMatrixWorld();
+    camera(c) { if (cam.fov !== FOV) cam.fov = FOV; cam.quaternion.identity(); cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + c.dist); cam.updateMatrixWorld();
       v3.set(c.fx, c.fy, c.z).project(cam); cam.projectionMatrix.elements[8] += v3.x - c.nx; cam.projectionMatrix.elements[9] += v3.y - c.ny;
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
+    // กล้องอิสระ (มุมภายในรถและดูรอบคัน): ตำแหน่งและจุดมองจริงในฉาก
+    look(pos, tgt, fov, up = 0) { cam.fov = fov; cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.projectionMatrix.elements[9] -= up;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
+    set inside(v) { hideSolids = v; },
     project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x * .5 + .5) * vw, (.5 - v3.y * .5) * vh]; },
     podium(a, r, spin) { pod.visible = podR.visible = halo.visible = a > .003; podU.uA.value = a; podU.uR.value = 1; podU.uSpin.value = spin; const y = mix(-PH, PH / 2, a); pod.position.y = y; pod.scale.set(r, 1, r); podR.position.y = -y; podR.scale.set(r, -1, r); halo.scale.set(r * 2.8, 1, r * 2.8); return mix(0, PH, a); },
     distFor(w) { return w / (2 * Math.tan(FOV * Math.PI / 360) * vw / vh); }, get aspect() { return vw / vh; },
     render(dt, t) { time.value = t; if (skyOn) { skyClock += dt; drift.value = skyClock * .0065; skyT2.value = skyClock / 16; } else skyT2.value = -1; for (const r of rings) if (r.w > 0) { r.z += dt; if (r.z > 7) r.w = 0; }
+      const L = Object.values(solids).filter(o => o.holder.visible); for (const o of L) { o.tick(dt); hideSolids ? o.holder.visible = false : o.mirror(true); }
       cam.layers.set(1); water.visible = false; R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
+      for (const o of L) { o.holder.visible = true; o.mirror(false); }
       cam.layers.set(0); water.visible = true; R.setRenderTarget(null); R.clear(); R.render(scene, cam); },
   };
 }

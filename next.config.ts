@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     if (!isPreview) return [];
-    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+    return [
+      { source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/showroom/g/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] },
+    ];
   },
   images: {
     // Every real photo on the site is served through next/image (ImageSlot,
