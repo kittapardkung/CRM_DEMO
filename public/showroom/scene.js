@@ -78,12 +78,13 @@ void main(){ vec3 c; float a=uA;
 
 export async function createScene(canvas, meta, CARS, load) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
+  R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.type = T.PCFSoftShadowMap;
   const mobile = matchMedia('(max-width:820px)').matches;
-  let dpr = Math.min(devicePixelRatio || 1, mobile ? 1.75 : 1.75);
+  // แยกความละเอียด: ฟ้ากับน้ำเป็นภาพนุ่ม วาดเล็กได้ ส่วนรถวาดคมเต็มจอ [รถ, ฉากหลัง] ลดได้ไม่ต่ำกว่า 1.6 รถจึงไม่แตก
+  const DPR = devicePixelRatio || 1, Q = (mobile ? [[2.25, 1.25], [1.9, 1.05], [1.6, .9]] : [[2, 1.5], [1.5, 1.2], [1.25, 1]]).map(q => q.map(v => Math.min(v, DPR))); let qi = 0;
   const aniso = Math.min(8, R.capabilities.getMaxAnisotropy());
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, .1, 200);
-  const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false });
+  const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, samples: 4 }), bg = new T.WebGLRenderTarget(4, 4, { depthBuffer: false });
 
   const tex = (bmp, mip = true) => { const t = new T.Texture(bmp); t.flipY = false; t.colorSpace = T.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = mip ? aniso : 1; t.needsUpdate = true; return t; };
   const waveP = load('a/wave.webp'); const skyT = tex(await load(mobile ? 'a/sky-s.webp' : 'a/sky.webp'), true); skyT.wrapS = T.RepeatWrapping; skyT.anisotropy = 1;
@@ -99,14 +100,16 @@ export async function createScene(canvas, meta, CARS, load) {
   sky.layers.enable(1);
   const rings = [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0));
   const water = full(WATER_FS, { uRT: { value: rt.texture }, uN: { value: nT }, uTime: time, uRing: { value: rings } }, -90);
+  // เลเยอร์: 0 = ฟ้าและน้ำ, 1 = เงาสะท้อน, 2 = รถและแท่นที่วาดคม
+  const back = full('varying vec3 vRay;varying vec2 vS;uniform sampler2D uB;void main(){gl_FragColor=texture2D(uB,vS);}', { uB: { value: bg.texture } }, -100); back.layers.set(2);
 
   // แท่น
   const res = { value: new T.Vector2() }, podU = { uRT: { value: rt.texture }, uRes: res, uR: { value: 1 }, uSpin: { value: 0 }, uA: { value: 0 } };
   const podVS = `varying vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
   const podGeo = new T.CylinderGeometry(1, 1, PH, 160, 1);
-  const mkPod = ref => { const m = new T.Mesh(podGeo, new T.ShaderMaterial({ vertexShader: podVS.replace('vP=position', 'vP=position'), fragmentShader: POD_FS, uniforms: { ...podU, uRT: { value: ref ? null : rt.texture }, uRef: { value: ref } }, transparent: true, side: ref ? T.BackSide : T.FrontSide, ...flat })); m.renderOrder = ref ? -40 : 40; if (ref) m.layers.set(1); scene.add(m); return m; };
+  const mkPod = ref => { const m = new T.Mesh(podGeo, new T.ShaderMaterial({ vertexShader: podVS.replace('vP=position', 'vP=position'), fragmentShader: POD_FS, uniforms: { ...podU, uRT: { value: ref ? null : rt.texture }, uRef: { value: ref } }, transparent: true, side: ref ? T.BackSide : T.FrontSide, ...flat })); m.renderOrder = ref ? -40 : 40; m.layers.set(ref ? 1 : 2); scene.add(m); return m; };
   const pod = mkPod(0), podR = mkPod(1);
-  const halo = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ vertexShader: `varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 v;uniform float uA;void main(){float r=length(v);float g=exp(-pow(max(r-.70,0.)*9.,1.2))*step(.6,r);gl_FragColor=vec4(vec3(.92,.97,1.),g*.55*uA);}`, uniforms: { uA: podU.uA }, transparent: true, ...flat })); halo.renderOrder = 39; scene.add(halo);
+  const halo = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ vertexShader: `varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 v;uniform float uA;void main(){float r=length(v);float g=exp(-pow(max(r-.70,0.)*9.,1.2))*step(.6,r);gl_FragColor=vec4(vec3(.92,.97,1.),g*.55*uA);}`, uniforms: { uA: podU.uA }, transparent: true, ...flat })); halo.renderOrder = 39; halo.layers.set(2); scene.add(halo);
 
   // รถหนึ่งมุมมอง = ตัวรถ + เงาสะท้อน + เงาใต้ท้อง
   const grid = new T.PlaneGeometry(1, 1, 120, 72), sgrid = new T.PlaneGeometry(1, 1, 48, 1), blank = new T.DataTexture(new Uint8Array([140, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
@@ -117,9 +120,9 @@ export async function createScene(canvas, meta, CARS, load) {
     const cb = m.c.slice(i0, i1 + 1).reduce((a, b) => a + b, 0) / (i1 - i0 + 1);
     const U = { uC: { value: m.c }, uS: { value: new T.Vector2(W, H) }, uCb: { value: cb }, uYaw: { value: 0 }, uDz: { value: car.h * .95 }, uEye: { value: 1.1 }, uEx: { value: 0 }, uD: { value: 13 }, uZ: { value: blank }, uT: { value: blank }, uA: { value: 0 }, uW: { value: new T.Vector2() } };
     const g = new T.Group(); g.visible = false; scene.add(g);
-    const mk = ref => { const x = new T.Mesh(grid, new T.ShaderMaterial({ vertexShader: CAR_VS, fragmentShader: CAR_FS, uniforms: { ...U, uRef: { value: ref } }, transparent: true, side: T.DoubleSide, ...flat })); x.frustumCulled = false; if (ref) x.layers.set(1); g.add(x); return x; };
+    const mk = ref => { const x = new T.Mesh(grid, new T.ShaderMaterial({ vertexShader: CAR_VS, fragmentShader: CAR_FS, uniforms: { ...U, uRef: { value: ref } }, transparent: true, side: T.DoubleSide, ...flat })); x.frustumCulled = false; x.layers.set(ref ? 1 : 2); g.add(x); return x; };
     const body = mk(0), refl = mk(1);
-    const sh = new T.Mesh(sgrid, new T.ShaderMaterial({ vertexShader: SH_VS.replace('uniform float uC', 'uniform vec2 uE;uniform float uC'), fragmentShader: SH_FS, uniforms: { ...U, uRef: { value: 0 }, uE: { value: new T.Vector2(m.ends[0], m.ends[1]) } }, transparent: true, side: T.DoubleSide, ...flat })); sh.frustumCulled = false; g.add(sh);
+    const sh = new T.Mesh(sgrid, new T.ShaderMaterial({ vertexShader: SH_VS.replace('uniform float uC', 'uniform vec2 uE;uniform float uC'), fragmentShader: SH_FS, uniforms: { ...U, uRef: { value: 0 }, uE: { value: new T.Vector2(m.ends[0], m.ends[1]) } }, transparent: true, side: T.DoubleSide, ...flat })); sh.frustumCulled = false; sh.layers.set(2); g.add(sh);
     const shUA = { value: 0 }; sh.material.uniforms.uA = shUA;
     const v = views[id] = { id, car, W, H, cb, U, g, body, refl, sh, shUA, ready: false, p: null };
     v.load = () => v.p || (v.p = Promise.all([load(`a/${id}.webp`), load(`a/${id}_z.png`)]).then(([c, z]) => { U.uT.value = tex(c); const zt = tex(zcanvas(z), false); U.uZ.value = zt; v.ready = true; R.initTexture(U.uT.value); }));
@@ -134,11 +137,11 @@ export async function createScene(canvas, meta, CARS, load) {
     o.kind = kind; o.mix = 0; const old = solids[car.id]; if (old) { o.mix = 1; old.holder.visible = false; old.gone = true; scene.remove(old.holder); old.holder.traverse(m => { m.geometry?.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) m.material?.[k]?.dispose(); m.material?.dispose?.(); }); } return solids[car.id] = o;
   }
   let vw = 1, vh = 1;
-  const size = () => { vw = innerWidth; vh = canvas.clientHeight || innerHeight; R.setPixelRatio(dpr); R.setSize(vw, vh, false); const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr); rt.setSize(Math.round(pw * .6), Math.round(ph * .6)); res.value.set(pw, ph); };
+  const size = () => { vw = innerWidth; vh = canvas.clientHeight || innerHeight; const [f, b] = Q[qi]; R.setPixelRatio(f); R.setSize(vw, vh, false); for (const t of [rt, bg]) t.setSize(Math.round(vw * b), Math.round(vh * b)); res.value.set(Math.round(vw * f), Math.round(vh * f)); };
   size();
   const v3 = new T.Vector3(), lookM = new T.Matrix4();
   return {
-    views, solids, solid, size, get skyMoving() { return skyOn; }, moveSky(on) { skyOn = on; }, get dpr() { return dpr; }, lower() { if (dpr > 1) { dpr = Math.max(1, dpr - .35); size(); } },
+    views, solids, solid, size, get skyMoving() { return skyOn; }, moveSky(on) { skyOn = on; }, get quality() { return qi; }, levels: Q.length, setQuality(i) { qi = i; size(); },
     ring(x, z, s = 1) { const r = rings.reduce((a, b) => (a.w === 0 ? a : b.w === 0 ? b : a.z > b.z ? a : b)); r.set(x, z, 0.001, s); },
     // cam = {x,y,dist,z} , target ndc ของจุดเล็ง
     camera(c) { if (cam.fov !== FOV) cam.fov = FOV; cam.quaternion.identity(); cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + c.dist); cam.updateMatrixWorld();
@@ -158,9 +161,11 @@ export async function createScene(canvas, meta, CARS, load) {
     podium(a, r, spin) { pod.visible = podR.visible = halo.visible = a > .003; podU.uA.value = a; podU.uR.value = 1; podU.uSpin.value = spin; const y = mix(-PH, PH / 2, a); pod.position.y = y; pod.scale.set(r, 1, r); podR.position.y = -y; podR.scale.set(r, -1, r); halo.scale.set(r * 2.8, 1, r * 2.8); return mix(0, PH, a); },
     distFor(w) { return w / (2 * Math.tan(FOV * Math.PI / 360) * vw / vh); }, get aspect() { return vw / vh; },
     render(dt, t) { time.value = t; if (skyOn) { skyClock += dt; drift.value = skyClock * .0065; skyT2.value = skyClock / 16; } else skyT2.value = -1; for (const r of rings) if (r.w > 0) { r.z += dt; if (r.z > 7) r.w = 0; }
-      const L = Object.values(solids).filter(o => o.holder.visible); for (const o of L) { o.tick(dt); hideSolids ? o.holder.visible = false : o.mirror(true); }
+      const L = Object.values(solids).filter(o => o.holder.visible); R.shadowMap.needsUpdate = false; for (const o of L) { o.tick(dt); hideSolids ? o.holder.visible = false : o.mirror(true); }
       cam.layers.set(1); water.visible = false; R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
       for (const o of L) { o.holder.visible = true; o.mirror(false); }
-      cam.layers.set(0); water.visible = true; R.setRenderTarget(null); R.clear(); R.render(scene, cam); },
+      cam.layers.set(0); water.visible = true; R.setRenderTarget(bg); R.clear(); R.render(scene, cam);
+      R.shadowMap.needsUpdate = L.length > 0 && L[0].shadow();
+      cam.layers.set(2); R.setRenderTarget(null); R.clear(); R.render(scene, cam); },
   };
 }
