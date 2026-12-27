@@ -5,7 +5,9 @@ const $ = i => document.getElementById(i), cl = (v, a = 0, b = 1) => Math.min(b,
 const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ROOT = document.documentElement.dataset.root, main = $('main');
-const load = async url => { const r = await fetch(ROOT + url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
+const load = async url => { const r = await fetch(ROOT + url); if (!r.ok) throw new Error(url); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); prog(.07); return b; };
+// แถบความคืบหน้าของหน้าจอโหลด
+let got = .1; const prog = d => { got = Math.min(.95, got + d); const b = $('loadb'); if (b) b.style.transform = `scaleX(${got})`; };
 
 /* ---------- สถานะของหน้า ---------- */
 let slug = main.dataset.page, sel = 0, shots = [], n = 0, step = 1, S = null, cards = [], dots = [], p = 0, sy = 0, stopTopics = () => {};
@@ -18,7 +20,7 @@ const loadViews = c => c.views.forEach(v => S.views[v].load());
 
 function build() {
   const home = slug === 'home'; if (!home) sel = CARS.findIndex(c => c.slug === slug);
-  const c = CARS[sel]; setShots(c); n = shots.length; leave(); failed = wantEx = false; explorer();
+  const c = CARS[sel]; setShots(c); n = shots.length; failed = false; aim = null; podium();
   cards = home ? [] : [...main.querySelectorAll('#cards .card')]; 
   $('rail').innerHTML = home ? '' : shots.map((s, i) => `<button data-shot="${i}" aria-label="${s.pod ? 'แท่นหมุนและราคา' : s.big + ' ' + s.t}"><i></i></button>`).join(''); dots = [...$('rail').children];
   document.body.dataset.page = home ? 'home' : 'model'; layout(); topics(); scenes(); ang = 0; vel = 0; if (S && (home || scrollY)) CARS.forEach(k => S.views[k.views[0]].load());
@@ -43,7 +45,6 @@ const topOf = e => Math.round(e.getBoundingClientRect().top + scrollY);
 const stopsOf = () => slug === 'home' ? [...secs.map(topOf), document.documentElement.scrollHeight - innerHeight] : [...shots.map((_, i) => Math.round(i * step)), topOf($('rest'))];
 let turnEnd = 0, wT = 0, wD = 0;
 function page(dir, ms = 950) {
-  if (ex) return false;
   const y = going() ? goTo : scrollY, stops = stopsOf();
   const to = dir > 0 ? stops.find(s => s > y + 8) : stops.findLast(s => s < y - 8); if (to === undefined) return false;
   const i = stops.indexOf(to), from = secs[dir > 0 ? i - 1 : i]; if (from && from.offsetHeight > innerHeight + 8) { const edge = stops[secs.indexOf(from)] + from.offsetHeight - innerHeight; if (dir > 0 ? y < edge - 8 : y > edge + 8) { const far = innerHeight * .8; go(dir > 0 ? Math.min(edge, y + far) : Math.max(edge, y - far), 700); turnEnd = performance.now() + 700; return true; } }
@@ -83,7 +84,7 @@ addEventListener('touchmove', e => {
   if (!tch || e.touches.length > 1) return; const t = e.touches[0], dx = t.clientX - tch.x, dy = tch.y - t.clientY;
   if (!tch.ax) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; const end = storyEnd(), y = going() ? goTo : scrollY;
     tch.ax = Math.abs(dx) > Math.abs(dy) ? 'x' : y > end + 2 || y >= end - 2 && dy > 0 ? 'free' : 'y'; }
-  if (tch.ax !== 'y' && !ex) return; if (e.cancelable) e.preventDefault();
+  if (tch.ax !== 'y') return; if (e.cancelable) e.preventDefault();
   if (!tch.done && Math.abs(dy) > 28) { tch.done = true; drag = null; page(Math.sign(dy), 720); }
 }, { passive: false });
 
@@ -164,8 +165,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#mega,#nav')) closeMenu(); });
 
 /* ---------- ตัวชี้และการลากหมุน ---------- */
-const ptr = { x: 0, y: 0, sx: 0, sy: 0 }; let ang = 0, vel = 0, drag = null, hover = -1;
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; } if (drag && ex) { exDrag(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; } else if (drag) { const dx = e.clientX - drag.x; drag.x = e.clientX; const k = dx / innerWidth * 4.2; ang += k; vel = k * 60; } });
+const ptr = { x: 0, y: 0, sx: 0, sy: 0 }; let ang = 0, vel = 0, drag = null, hover = -1, aim = null;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; } if (drag) { aim = null; const dx = e.clientX - drag.x; drag.x = e.clientX; const k = dx / innerWidth * 4.2; ang += k; vel = k * 60; } });
 $('stage').addEventListener('pointerdown', e => { if (slug !== 'home' && p > n - .35 && !e.target.closest('.card,button,a')) { drag = { x: e.clientX, y: e.clientY }; } });
 addEventListener('pointerup', () => drag = null); addEventListener('pointercancel', () => drag = null);
 $('stage').style.touchAction = 'pan-y';
@@ -198,57 +199,41 @@ function baseCam() {
 }
 // กล้องของฉากที่ใช้โมเดล 3 มิติ: เล็งจุดบนตัวรถหลังหมุนแล้ว
 function solidCam(s, D) {
-  const { yaw, p: [a, b, c], w: w0 } = s.d3, k = D.k, C = Math.cos(yaw), N = Math.sin(yaw), x = (a * C + c * N) * k, y = b * k, z = (c * C - a * N) * k, nar = narrow(), w = w0 * k * (nar ? s.pod ? .96 : .82 : 1);
-  return { x: x * .5, y: s.pod ? (nar ? 2.3 : 1.5) : mix(.9, 1.35, cl(y / 2)), dist: Math.max(S.distFor(w), 2.4), z, fx: x, fy: y, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .5 : .30) : s.pod ? -.08 : 0 };
+  const { yaw, p: [a, b, c], w: w0 } = s.d3, k = D.k, C = Math.cos(yaw), N = Math.sin(yaw), x = (a * C + c * N) * k, y = b * k, z = (c * C - a * N) * k, nar = narrow(), w = w0 * k * (nar ? .86 : 1.28);
+  return { x: x * .5, y: s.pod ? (nar ? 2.3 : 1.5) : mix(.9, 1.35, cl(y / 2)), dist: Math.max(S.distFor(w), 2.4), z, fx: x, fy: y, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? .30 : -.08 };
 }
 function shotCam(s) { const D = s.pod && S.solids[CARS[sel].id]; if (!D) return photoCam(s); const c = solidCam(s, D); return D.mix < 1 ? lerpCam(photoCam(s), c, D.mix) : c; }
 function photoCam(s) {
   const v = S.views[s.view], [fx, fy] = v.pt(...s.at), nar = narrow(); let w = s.w * v.W;
   if (nar) w = s.pod ? v.W * 1.22 : Math.max(s.w * .72, .5) * v.W; else if (S.aspect < 1.6) w *= 1.05;
   const d = Math.max(S.distFor(w), 2.2), low = fy < .6;
-  return { x: fx * (s.w < 1 ? .85 : .3), y: s.pod ? (nar ? 2.3 : 1.5) : low ? .62 : mix(.9, 1.25, cl(fy / 2)), dist: d, z: 0, fx, fy: s.pod ? .85 : fy, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .46 : .28) : s.pod ? -.12 : (s.w > 1.4 ? -.14 : 0) };
+  return { x: fx * (s.w < 1 ? .85 : .3), y: s.pod ? (nar ? 2.3 : 1.5) : low ? .62 : mix(.9, 1.25, cl(fy / 2)), dist: d, z: 0, fx, fy: s.pod ? .85 : fy, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .46 : s.w > 1.4 ? .38 : .28) : s.pod ? -.12 : (s.w > 1.4 ? -.14 : 0) };
 }
 const lerpCam = (a, b, t) => { const o = {}; for (const k in a) o[k] = k === 'dist' ? Math.exp(mix(Math.log(a[k]), Math.log(b[k]), t)) : mix(a[k], b[k], t); return o; };
 
-/* ---------- รถ 3 มิติ: โหลดทีหลัง ดูรอบคัน เปิดประตู เข้าไปดูข้างใน ---------- */
-const jobs = new Map(); let pct = 0, failed = false, ex = null, wantEx = false;
-// เครื่องหรือเน็ตที่ไม่ไหวจะไม่โหลดเอง ต้องแตะปุ่มก่อน
-const light = () => /2g|3g/.test(navigator.connection?.effectiveType || '') || navigator.deviceMemory <= 3;
-const setBtn = () => { const c = CARS[sel], b = $('exgo'); if (!b) return; const ok = S?.solids[c.id]?.hasDoors, busy = jobs.has(c.id) && !ok; b.disabled = busy;
-  b.textContent = failed ? 'โหลดรถ 3 มิติไม่สำเร็จ แตะเพื่อลองอีกครั้ง' : busy ? `กำลังโหลดรถ 3 มิติ ${pct}%` : 'หมุนรอบคัน เปิดประตู ดูข้างใน'; };
+/* ---------- รถ 3 มิติบนแท่นหมุน: ขึ้นเองเมื่อเลื่อนถึงหัวข้อสุดท้าย ลากหมุนดูภายนอกและเปิดปิดประตูได้ ---------- */
+const jobs = new Map(); let pct = 0, failed = false;
+// at = มุมที่รถหันมาให้เห็นประตูบานนั้น
+const DOOR = { front: ['ประตูหน้า', -.45], slide: ['ประตูข้าง', -.75], rear: ['ประตูท้าย', -2.2] };
+const FAR = 9, NEAR = 3.2; // เหลืออีกกี่หัวข้อจึงเริ่มดาวน์โหลด และเริ่มใส่ลงฉาก
+let ahead = null;
 function getSolid(c) {
   if (!S || !c.d3 || jobs.has(c.id)) return; failed = false; pct = 0;
-  jobs.set(c.id, S.solid(c, 'open', (a, b) => { pct = Math.min(99, Math.round(a / (b || a) * 100)); setBtn(); }).then(() => { skip = 90; ft = []; before = 0; setBtn(); if (wantEx && CARS[sel] === c && slug !== 'home' && p > n - .1) enter(); wantEx = false; }, err => { console.warn('GLB', err); jobs.delete(c.id); failed = true; setBtn(); }));
-  setBtn();
+  jobs.set(c.id, S.solid(c, 'open', (a, b) => { pct = Math.min(99, Math.round(a / (b || a) * 100)); marks(); }).then(() => { skip = 90; ft = []; before = 0; marks(); }, err => { console.warn('GLB', err); jobs.delete(c.id); failed = true; marks(); }));
+  marks();
 }
-// ไฟล์ 3 มิติหนัก จึงเริ่มโหลดเมื่อเลื่อนมาใกล้แท่นหมุนเท่านั้น หน้าแรกและฉากก่อนหน้าไม่โหลดเลย
-const NEAR = 2.2;
-// ปุ่มในการ์ดแท่นหมุน และแผงควบคุมตอนดูรถเต็มจอ
-const VIEW = { out: 'รอบคัน', cab: 'ห้องคนขับ', cargo: 'ห้องบรรทุก' }, DOOR = { front: 'ประตูหน้า', slide: 'ประตูข้าง', rear: 'ประตูท้าย' };
-function explorer() {
-  const c = CARS[sel], pod = main.querySelector('.card.pod'); if (slug === 'home' || !c.d3 || !pod || $('exgo')) return;
-  const b = document.createElement('button'); b.id = 'exgo'; b.className = 'btn lime'; b.onclick = () => { if (S?.solids[c.id]?.hasDoors) enter(); else { wantEx = true; getSolid(c); } };
-  pod.querySelector('.trims').before(b);
-  if (!$('ex')) { const d = document.createElement('div'); d.id = 'ex'; d.hidden = true; d.innerHTML = `<button id="exout"><svg viewBox="0 0 20 20" width="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>ปิด</button><div><p>ลากเพื่อหมุนดู · ภาพจำลอง 3 มิติ สร้างด้วย AI รายละเอียดอาจต่างจากรถจริง</p><div role="group" aria-label="มุมมอง">${Object.entries(VIEW).map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('')}</div><div role="group" aria-label="ประตู">${Object.entries(DOOR).map(([k, t]) => `<button data-d="${k}">${t}</button>`).join('')}</div></div>`; document.body.append(d);
-    d.onclick = e => { const t = e.target.closest('button'); if (!t || !ex) return; const D = S.solids[CARS[sel].id]; if (t.id === 'exout') leave(); else if (t.dataset.v) view(t.dataset.v); else if (t.dataset.d) { D.door(t.dataset.d, !D.doors[t.dataset.d]); marks(); } }; }
-  setBtn(); if (navigator.connection?.saveData || document.body.classList.contains('no3d')) b.hidden = true;
+function podium() {
+  const c = CARS[sel], pod = main.querySelector('.card.pod'); if (slug === 'home' || !c.d3 || !pod || navigator.connection?.saveData) return;
+  if (!$('doors')) { const d = document.createElement('div'); d.id = 'doors'; d.innerHTML = `<p role="status"></p><div role="group" aria-label="เปิดปิดประตู">${Object.entries(DOOR).map(([k, [t]]) => `<button data-d="${k}">${t}</button>`).join('')}</div><button id="again" hidden>ลองโหลดอีกครั้ง</button>`; pod.querySelector('.trims').before(d);
+    d.onclick = e => { const t = e.target.closest('button'), D = S?.solids[c.id]; if (t?.id === 'again') return getSolid(c); if (!t || !D) return; const k = t.dataset.d, on = !D.doors[k]; D.door(k, on); vel = 0;
+      if (on) aim = DOOR[k][1]; marks(); }; }
+  marks();
 }
-const marks = () => { const D = S.solids[CARS[sel].id]; for (const b of $('ex').querySelectorAll('[data-v],[data-d]')) b.setAttribute('aria-pressed', b.dataset.v ? ex.mode === b.dataset.v : !!D.doors[b.dataset.d]); };
-const veil = () => { if (calm) return; $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'on'; };
-function enter() { stopGo(); ang = Math.atan2(Math.sin(ang), Math.cos(ang)); vel = 0; ex = { mode: 'out', th: 0, ph: .2, t: 0 }; document.body.classList.add('exp'); $('ex').hidden = false; marks(); $('exout').focus({ preventScroll: true }); }
-function leave() { if (!ex) return; if (ex.mode !== 'out') veil(); ex = null; document.body.classList.remove('exp'); $('ex').hidden = true; const D = S.solids[CARS[sel].id]; if (D) for (const k in DOOR) D.door(k, false); }
-function view(m) { if (m === ex.mode) return; veil(); ex.mode = m; ex.th = 0; ex.ph = m === 'out' ? .2 : 0; ex.t = 1; if (m === 'cargo') S.solids[CARS[sel].id].door('rear', true, true); marks(); }
-function exDrag(dx, dy) { const out = ex.mode === 'out', k = out ? 5 : 2.4; ex.th += dx / Math.min(innerWidth, 900) * -k * (out ? 1 : -1) * (tall() && out ? .8 : .5); ex.ph += dy / innerHeight * (out ? 1.4 : -.9);
-  if (out) ex.ph = cl(ex.ph, .03, .75); else { const a = ex.mode === 'cab' ? .8 : .28; ex.th = cl(ex.th, -a, a); ex.ph = cl(ex.ph, -.16, .22); } }
-// มุมกล้องภายในมาจากชุดที่ทดสอบกับโมเดลแล้ว จำกัดระยะไม่ให้ทะลุตัวรถหรือชิดจนลายแตก
-const INSIDE = { cab: { p: [.035, .325, .130], t: [-.030, .250, .262], fov: 68 }, cargo: { p: [.02, .32, -.86], t: [0, .235, -.42], fov: 52 } };
-let v1, v2;
-function exCam(dt, c, D) {
-  v1 ||= D.U && D.holder.position.clone(); v2 ||= v1.clone(); D.update(); ex.t = Math.min(1, ex.t + dt / .8); const por = tall();
-  if (ex.mode === 'out') { const e = calm ? 1 : ss(0, 1, ex.t), r = mix(c.dist, (por ? 3.9 : 2.05) * D.k * (por ? cl(.56 / S.aspect, .85, 1.3) : 1), e), ph = ex.ph; v2.set(0, .19 * D.k, 0); v1.set(Math.sin(ex.th) * Math.cos(ph) * r, v2.y + Math.sin(ph) * r, Math.cos(ex.th) * Math.cos(ph) * r); return S.look(v1, v2, 30, mix(-c.ny, por ? -.10 : -.08, e)); }
-  const I = INSIDE[ex.mode], d = [0, 1, 2].map(i => I.p[i] - I.t[i]), r = Math.hypot(d[0], d[2]), a = Math.atan2(d[0], d[2]) + ex.th; D.point(I.t, v2); D.point([I.t[0] + Math.sin(a) * r, I.p[1] + ex.ph * r, I.t[2] + Math.cos(a) * r], v1); S.look(v1, v2, por ? Math.min(85, I.fov * 1.25) : I.fov);
+function marks() {
+  const d = $('doors'); if (!d) return; const D = S?.solids[CARS[sel].id];
+  d.firstChild.textContent = D ? 'แตะเพื่อเปิดหรือปิดประตู ลากที่รถเพื่อหมุน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ' : `กำลังโหลดรถ 3 มิติ ${pct}%`; $('again').hidden = !failed;
+  for (const b of d.querySelectorAll('[data-d]')) { b.disabled = !D; b.setAttribute('aria-pressed', !!D?.doors[b.dataset.d]); }
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && ex) leave(); });
 
 /* ---------- วาดหนึ่งเฟรม ---------- */
 let time = 0; const hv = CARS.map(() => 0), YM = .36;
@@ -260,16 +245,17 @@ function frame(dt, real = dt) {
   const i = Math.min(Math.floor(p), n - 1), f = p - i, e = ss(.16, .86, f), L = 1 - ss(.05, .80, p);
   const A = i === 0 ? null : shots[i - 1], B = shots[i], car = CARS[sel], lc = lineupCam();
   let c = lerpCam(A ? shotCam(A) : lc, shotCam(B), e);
-  const px = calm || ex ? 0 : ptr.sx; c.x += px * mix(.10, .45, L); c.fx += px * .1 * L; c.y += (calm ? 0 : -ptr.sy) * .10 + (calm ? 0 : Math.sin(time * .5) * .02); c.y = Math.max(.35, c.y);
+  const px = calm ? 0 : ptr.sx; c.x += px * mix(.10, .45, L); c.fx += px * .1 * L; c.y += (calm ? 0 : -ptr.sy) * .10 + (calm ? 0 : Math.sin(time * .5) * .02); c.y = Math.max(.35, c.y);
   // เล็งรถที่เลือกขณะเคลื่อนเข้าหา
   const q = pose(car), k0 = ss(0, .72, p); S.camera(c);
 
   // แท่น
-  if (car.d3 && slug !== 'home' && p > n - NEAR && !jobs.has(car.id) && !failed && !light()) getSolid(car);
+  // ไฟล์ 3 มิติหนัก: ดาวน์โหลดเงียบ ๆ ระหว่างดูหัวข้อก่อนหน้า แล้วค่อยใส่ลงฉากตอนใกล้ถึงแท่น
+  if (car.d3 && slug !== 'home' && !navigator.connection?.saveData) { if (p > n - FAR && ahead !== car.id) { ahead = car.id; if (!jobs.has(car.id)) fetch(ROOT + car.d3.open).then(x => x.arrayBuffer()).catch(() => {}); } if (p > n - NEAR && !jobs.has(car.id) && !failed) getSolid(car); }
   const D = B.pod && S.solids[car.id] || null, sa = Math.atan2(Math.sin(ang), Math.cos(ang));
   const pa = B.pod ? ss(.35, .95, f) : 0, W0 = S.views[car.views[0]].W; const py = S.podium(pa, W0 * mix(.57, .86, D ? D.mix : 0), D ? sa * pa : -ang * 1.05);
-  if (!drag) { ang += vel * dt; vel *= Math.exp(-dt * 2.6); if (pa > .9 && !calm && !ex && Math.abs(vel) < .12) ang += dt * (D ? .28 : .20); }
-  if (pa < .02) { ang = 0; vel = 0; }
+  if (!drag) { ang += vel * dt; vel *= Math.exp(-dt * 2.6); if (D && aim !== null) { const g = Math.atan2(Math.sin(aim - ang), Math.cos(aim - ang)); ang += g * (1 - Math.exp(-dt * 3.2)); } else if (pa > .9 && !calm && Math.abs(vel) < .12 && !(D && Object.values(D.doors).some(Boolean))) ang += dt * (D ? .28 : .20); }
+  if (pa < .02) { ang = 0; vel = 0; aim = null; }
 
   // รถ
   const vis = {}; const W = id => S.views[id].W; const put = (id, a, yaw, w) => { const o = vis[id]; if (!o || a > o.a) vis[id] = { a, yaw, sx: w ? w / W(id) : 1 }; };
@@ -285,16 +271,18 @@ function frame(dt, real = dt) {
   for (const k in S.solids) if (S.solids[k] !== D) { S.solids[k].mix = 0; S.solids[k].set(0, 0, 0, 0, 0, 0); }
   if (D) { D.mix = calm ? +(f > .3) : cl(D.mix + (f > .3 ? 1 : -1) * dt / .3); mx = D.mix;
     D.set(mix(q[0], 0, k0), py, mix(q[1], 0, k0), mx, B.d3.yaw - car.d3.base + sa * pa, 140);
-    if (!ex) for (const x of ['front', 'slide', 'rear']) D.door(x, false); }
+  }
+  // เลื่อนออกจากแท่นแล้วปิดประตูให้เรียบร้อย
+  if (pa < .02) { const o = S.solids[car.id]; if (o && Object.values(o.doors).some(Boolean)) { for (const x in DOOR) o.door(x, false, true); marks(); } }
   if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 
   // รูปถ่ายบังเต็มจออยู่ ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
-  if (ex) exCam(dt, c, D); S.inside = !!ex && ex.mode !== 'out'; if (ex || !(A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
+  if (!(A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
 
   // ภาพภายใน เปิดออกจากตำแหน่งประตูแล้วเดินเข้าไป
   for (const el of imgEl.values()) el._on = 0;
-  const show = (s, k, wipe, z) => { const el = want(s.img); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; el.style.objectPosition = s.pos || ''; const r = 1 - k;
+  const show = (s, k, wipe, z) => { const el = want(s.img); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
     el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03).toFixed(4)})`; };
   for (const s of shots.slice(i, i + 4)) if (s.img && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
   for (const el of imgEl.values()) if (!el._on) el.style.visibility = 'hidden';
@@ -336,9 +324,9 @@ const setTest = () => { window.__scene = () => S; window.__solid = id => !!S.sol
 async function start3d() {
   try {
     const [{ createScene }, meta] = await Promise.all([import('./scene.js'), fetch(ROOT + 'a/cars.json').then(r => r.json())]);
-    const s = await createScene($('gl'), meta, CARS, load); const first = CARS[sel].views[0];
+    prog(.35); const s = await createScene($('gl'), meta, CARS, load); const first = CARS[sel].views[0];
     if (slug !== 'home') await s.views[first].load(); else await Promise.all(CARS.map(c => s.views[c.views[0]].load()));
-    S = s; S.moveSky(EFFECTS.movingSky && !calm && new URLSearchParams(location.search).get('sky') !== '0'); frame(0); if (window.__test) { await Promise.all(Object.values(S.views).map(v => v.load())); setTest(); } document.body.classList.add('on3d');
+    S = s; S.moveSky(EFFECTS.movingSky && !calm && new URLSearchParams(location.search).get('sky') !== '0'); frame(0); if (window.__test) { await Promise.all(Object.values(S.views).map(v => v.load())); setTest(); } prog(1); $('loadb').style.transform = 'scaleX(1)'; document.body.classList.add('on3d');
     // หน้ารุ่นโหลดเฉพาะรถของตัวเองก่อน รถคันอื่นรอจนเครื่องว่างหรือจนกดกลับหน้าแรก
     if (slug !== 'home') { let done = false; const rest = async () => { if (done) return; done = true; for (const c of CARS) await S.views[c.views[0]].load(); }; setTimeout(() => idle(rest), 9000); addEventListener('scroll', rest, { once: true, passive: true }); }
   } catch (err) { console.warn('3D', err); document.body.classList.add('no3d'); }
@@ -346,6 +334,6 @@ async function start3d() {
 history.scrollRestoration = 'manual'; Object.assign(intro, { v: slug === 'home' ? 0 : 1 }); build(); fly(p = intro.v);
 setOwn(); requestAnimationFrame(t => { last = t; loop(t); });
 const h0 = location.hash.slice(1); if (CARS.some(c => c.slug === h0) && h0 !== slug) await open(h0, false); else if ($(h0)) setTimeout(() => jump($(h0)), 60);
-// ให้ข้อความและภาพนิ่งขึ้นก่อน แล้วค่อยโหลด 3 มิติ เครื่องที่ประหยัดเน็ตจะเห็นภาพนิ่งแทน
-const idle = window.requestIdleCallback || (f => setTimeout(f, 200)), boot = () => idle(() => setTimeout(start3d, window.__test ? 0 : 300), { timeout: 2500 });
-if (navigator.connection?.saveData) document.body.classList.add('no3d'); else if (document.readyState === 'complete') boot(); else addEventListener('load', boot);
+// หน้าจอโหลดบังอยู่จนฉากพร้อม (CSS เปิดให้เองถ้านานเกิน 8 วินาที) เครื่องที่ประหยัดเน็ตจะเห็นภาพนิ่งแทน
+const idle = window.requestIdleCallback || (f => setTimeout(f, 200)), boot = start3d;
+if (navigator.connection?.saveData) document.body.classList.add('no3d'); else boot();

@@ -130,7 +130,7 @@ export async function createScene(canvas, meta, CARS, load) {
     v.pt = (u, w) => [(u - .5) * W, (cb - w) * H];
   }
   // รถ 3 มิติจริง (GLB) ใช้แทนรูปของรุ่นนั้น โหลดทีหลังรูปเสมอ
-  const solids = {}; let hideSolids = false;
+  const solids = {};
   async function solid(car, kind, progress) {
     const d = car.d3, { loadCar } = await import('./car3d.js'); const url = canvas.ownerDocument.documentElement.dataset.root + d[kind];
     const o = await loadCar({ R, scene, skyT, url, height: car.h, base: d.base, mobile, aniso, progress }); if (!rt.depthBuffer) { rt.depthBuffer = true; rt.dispose(); }
@@ -147,15 +147,11 @@ export async function createScene(canvas, meta, CARS, load) {
     camera(c) { if (cam.fov !== FOV) cam.fov = FOV; cam.quaternion.identity(); cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + c.dist); cam.updateMatrixWorld();
       v3.set(c.fx, c.fy, c.z).project(cam); cam.projectionMatrix.elements[8] += v3.x - c.nx; cam.projectionMatrix.elements[9] += v3.y - c.ny;
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
-    // กล้องอิสระ (มุมภายในรถและดูรอบคัน): ตำแหน่งและจุดมองจริงในฉาก
-    look(pos, tgt, fov, up = 0) { cam.fov = fov; cam.aspect = vw / vh; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.projectionMatrix.elements[9] -= up;
-      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); inv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); camU.value.copy(cam.position); },
-    set inside(v) { hideSolids = v; },
     project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x * .5 + .5) * vw, (.5 - v3.y * .5) * vh]; },
     podium(a, r, spin) { pod.visible = podR.visible = halo.visible = a > .003; podU.uA.value = a; podU.uR.value = 1; podU.uSpin.value = spin; const y = mix(-PH, PH / 2, a); pod.position.y = y; pod.scale.set(r, 1, r); podR.position.y = -y; podR.scale.set(r, -1, r); halo.scale.set(r * 2.8, 1, r * 2.8); return mix(0, PH, a); },
     distFor(w) { return w / (2 * Math.tan(FOV * Math.PI / 360) * vw / vh); }, get aspect() { return vw / vh; },
     render(dt, t) { time.value = t; if (skyOn) { skyClock += dt; drift.value = skyClock * .0065; skyT2.value = skyClock / 16; } else skyT2.value = -1; for (const r of rings) if (r.w > 0) { r.z += dt; if (r.z > 7) r.w = 0; }
-      const L = Object.values(solids).filter(o => o.holder.visible); R.shadowMap.needsUpdate = false; for (const o of L) { o.tick(dt); hideSolids ? o.holder.visible = false : o.mirror(true); }
+      const L = Object.values(solids).filter(o => o.holder.visible); R.shadowMap.needsUpdate = false; for (const o of L) { o.tick(dt); o.mirror(true); }
       cam.layers.set(1); water.visible = false; R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
       for (const o of L) { o.holder.visible = true; o.mirror(false); }
       cam.layers.set(0); water.visible = true; R.setRenderTarget(bg); R.clear(); R.render(scene, cam);
