@@ -12,16 +12,14 @@ let slug = main.dataset.page, sel = 0, shots = [], n = 0, step = 1, S = null, ca
 const intro = { a: 0, b: 0, v: 0, t: 1 };
 const imgEl = new Map();
 function want(f) { let e = imgEl.get(f); if (!e) { e = new Image(); e.alt = ''; $('imgs').append(e); imgEl.set(f, e); e.decoding = 'async'; e.src = `${ROOT}a/${f}.webp`; } return e; }
-// รุ่นที่มีไฟล์ 3 มิติ: ฉากที่มี d3 ใช้โมเดล ฉากที่เป็นรูปถ่ายจริงยังใช้รูป และถ้าโมเดลยังไม่มา ใช้รูปแทนไปก่อน
-function setShots(c) { let q = null; const full = S?.solids[c.id]?.hasDoors; shots = [...c.shots, { pod: true, view: c.views[0], at: [.5, .55], w: 1.9, side: 'r', d3: c.d3 && { yaw: -.62, p: [0, .2, 0], w: 1.7 } }].map(s => { q = s.d3 || q; return { ...s, d3: q, img: s.img || (!full && s.alt) || undefined }; }); }
-// ฉากในรถที่เป็นโมเดลต้องบอกว่าเป็นภาพจำลอง ถ้ายังใช้รูปถ่ายจริงอยู่ไม่ต้องบอก
-function notes() { cards.forEach((c, i) => { const on = !!shots[i]?.d3?.in && !shots[i].img && !shots[i].pod; let e = c.querySelector('.sim'); if (on && !e) { e = document.createElement('p'); e.className = 'sim'; e.textContent = 'ภาพจำลอง 3 มิติ สร้างด้วย AI'; c.append(e); } else if (!on && e) e.remove(); }); }
+// ฉากซูมทุกฉากใช้รูปถ่ายจริง ส่วนรถ 3 มิติขึ้นเฉพาะบนแท่นหมุนฉากสุดท้าย
+function setShots(c) { shots = [...c.shots, { pod: true, view: c.views[0], at: [.5, .55], w: 1.9, side: 'r', d3: c.d3 && { yaw: -.62, p: [0, .2, 0], w: 1.7 } }]; }
 const loadViews = c => c.views.forEach(v => S.views[v].load());
 
 function build() {
   const home = slug === 'home'; if (!home) sel = CARS.findIndex(c => c.slug === slug);
-  const c = CARS[sel]; setShots(c); n = shots.length; leave(); explorer(); solids();
-  cards = home ? [] : [...main.querySelectorAll('#cards .card')]; notes();
+  const c = CARS[sel]; setShots(c); n = shots.length; leave(); failed = wantEx = false; explorer();
+  cards = home ? [] : [...main.querySelectorAll('#cards .card')]; 
   $('rail').innerHTML = home ? '' : shots.map((s, i) => `<button data-shot="${i}" aria-label="${s.pod ? 'แท่นหมุนและราคา' : s.big + ' ' + s.t}"><i></i></button>`).join(''); dots = [...$('rail').children];
   document.body.dataset.page = home ? 'home' : 'model'; layout(); topics(); scenes(); ang = 0; vel = 0; if (S && (home || scrollY)) CARS.forEach(k => S.views[k.views[0]].load());
 }
@@ -199,19 +197,11 @@ function baseCam() {
   const d = Math.max(S.distFor(16.9), 13); return { x: 0, y: 1.55, dist: d, z: 0, fx: 0, fy: .75, nx: 0, ny: S.aspect > 1.5 ? -.20 : -.12 };
 }
 // กล้องของฉากที่ใช้โมเดล 3 มิติ: เล็งจุดบนตัวรถหลังหมุนแล้ว
-const d3n = s => narrow() && s.d3.n ? { ...s.d3, ...s.d3.n } : s.d3; // n = มุมเฉพาะจอแนวตั้ง
 function solidCam(s, D) {
-  const { yaw, p: [a, b, c], w: w0 } = d3n(s), k = D.k, C = Math.cos(yaw), N = Math.sin(yaw), x = (a * C + c * N) * k, y = b * k, z = (c * C - a * N) * k, nar = narrow(), w = w0 * k * (nar ? s.pod ? .96 : .82 : 1);
+  const { yaw, p: [a, b, c], w: w0 } = s.d3, k = D.k, C = Math.cos(yaw), N = Math.sin(yaw), x = (a * C + c * N) * k, y = b * k, z = (c * C - a * N) * k, nar = narrow(), w = w0 * k * (nar ? s.pod ? .96 : .82 : 1);
   return { x: x * .5, y: s.pod ? (nar ? 2.3 : 1.5) : mix(.9, 1.35, cl(y / 2)), dist: Math.max(S.distFor(w), 2.4), z, fx: x, fy: y, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .5 : .30) : s.pod ? -.08 : 0 };
 }
-// ฉากที่กล้องอยู่ในรถ จากห้องคนขับออกมาข้างนอกใช้ม่านขาวสั้น ๆ คั่น เพราะกล้องบินทะลุตัวถังไม่ได้
-function storyIn(A, B, e, D) {
-  D.update(); const nar = narrow(), g = s => { const I = s.d3.in; return I ? { pos: D.point(I.p).clone(), tgt: D.point(I.t).clone(), fov: tall() ? Math.min(85, I.fov * 1.25) : I.fov, sx: nar ? 0 : s.side === 'r' ? .22 : -.22, sy: nar ? -.2 : 0 } : { c: solidCam(s, D) }; };
-  const cab = s => s.d3.in && !s.d3.doors, dip = A && cab(A) !== cab(B) && (cab(A) || cab(B)) && !A.img && !B.img;
-  if (!A || A.img) return S.blend(g(B), g(B), 1), 0; if (B.img) return S.blend(g(A), g(A), 0), 0;
-  if (dip) { S.blend(g(A), g(B), e < .5 ? 0 : 1); return ss(.18, .46, e) * (1 - ss(.54, .82, e)); } S.blend(g(A), g(B), e); return 0;
-}
-function shotCam(s) { if (s.d3?.in && S.solids[CARS[sel].id]) s = { ...s, d3: { ...s.d3, p: [0, .2, 0], w: 1.75 } }; const D = s.d3 && S.solids[CARS[sel].id]; if (!D) return photoCam(s); const c = solidCam(s, D); return D.mix < 1 ? lerpCam(photoCam(s), c, D.mix) : c; }
+function shotCam(s) { const D = s.pod && S.solids[CARS[sel].id]; if (!D) return photoCam(s); const c = solidCam(s, D); return D.mix < 1 ? lerpCam(photoCam(s), c, D.mix) : c; }
 function photoCam(s) {
   const v = S.views[s.view], [fx, fy] = v.pt(...s.at), nar = narrow(); let w = s.w * v.W;
   if (nar) w = s.pod ? v.W * 1.22 : Math.max(s.w * .72, .5) * v.W; else if (S.aspect < 1.6) w *= 1.05;
@@ -221,26 +211,24 @@ function photoCam(s) {
 const lerpCam = (a, b, t) => { const o = {}; for (const k in a) o[k] = k === 'dist' ? Math.exp(mix(Math.log(a[k]), Math.log(b[k]), t)) : mix(a[k], b[k], t); return o; };
 
 /* ---------- รถ 3 มิติ: โหลดทีหลัง ดูรอบคัน เปิดประตู เข้าไปดูข้างใน ---------- */
-const jobs = new Map(); let pct = 0, failed = false, ex = null;
-const setBtn = () => { const b = $('exgo'), D = S?.solids[CARS[sel]?.id]; if (!b) return; const ok = D?.hasDoors; b.disabled = !ok && !failed; b.textContent = ok ? 'หมุนรอบคัน เปิดประตู ดูข้างใน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ แตะเพื่อลองอีกครั้ง' : `กำลังโหลดรถ 3 มิติ ${pct}%`; };
-function getSolid(c, kind) {
-  const key = c.id + kind; if (jobs.has(key)) return jobs.get(key); const cur = S.solids[c.id]; if (cur?.hasDoors) return Promise.resolve();
-  const j = S.solid(c, kind, (a, b) => { if (kind === 'open') { pct = Math.min(99, Math.round(a / (b || a) * 100)); setBtn(); } }).then(() => { skip = 90; ft = []; before = 0; if (CARS[sel] === c && slug !== 'home') { setShots(c); notes(); for (const el of imgEl.values()) el.style.visibility = 'hidden'; } setBtn(); }, err => { console.warn('GLB', err); jobs.delete(key); if (kind === 'open') { failed = true; setBtn(); } });
-  jobs.set(key, j); return j;
+const jobs = new Map(); let pct = 0, failed = false, ex = null, wantEx = false;
+// เครื่องหรือเน็ตที่ไม่ไหวจะไม่โหลดเอง ต้องแตะปุ่มก่อน
+const light = () => /2g|3g/.test(navigator.connection?.effectiveType || '') || navigator.deviceMemory <= 3;
+const setBtn = () => { const c = CARS[sel], b = $('exgo'); if (!b) return; const ok = S?.solids[c.id]?.hasDoors, busy = jobs.has(c.id) && !ok; b.disabled = busy;
+  b.textContent = failed ? 'โหลดรถ 3 มิติไม่สำเร็จ แตะเพื่อลองอีกครั้ง' : busy ? `กำลังโหลดรถ 3 มิติ ${pct}%` : 'หมุนรอบคัน เปิดประตู ดูข้างใน'; };
+function getSolid(c) {
+  if (!S || !c.d3 || jobs.has(c.id)) return; failed = false; pct = 0;
+  jobs.set(c.id, S.solid(c, 'open', (a, b) => { pct = Math.min(99, Math.round(a / (b || a) * 100)); setBtn(); }).then(() => { skip = 90; ft = []; before = 0; setBtn(); if (wantEx && CARS[sel] === c && slug !== 'home' && p > n - .1) enter(); wantEx = false; }, err => { console.warn('GLB', err); jobs.delete(c.id); failed = true; setBtn(); }));
+  setBtn();
 }
-let solidT = 0;
-function solids() {
-  clearTimeout(solidT); if (!S) return; const c = CARS[sel];
-  if (slug !== 'home') { if (c.d3) { failed = false; solidT = setTimeout(() => getSolid(c, 'open'), window.__test ? 0 : 400); } return; }
-  // หน้าแรก: รอให้หน้าเปิดเสร็จและเครื่องว่างก่อน เน็ตช้าใช้รูปเดิมไปเลย
-  if (/2g|3g/.test(navigator.connection?.effectiveType || '')) return;
-  solidT = setTimeout(() => idle(async () => { for (const k of CARS) if (k.d3 && slug === 'home' && !S.solids[k.id]) await getSolid(k, 'closed'); }), window.__test ? 0 : 2500);
-}
+// ไฟล์ 3 มิติหนัก จึงเริ่มโหลดเมื่อเลื่อนมาใกล้แท่นหมุนเท่านั้น หน้าแรกและฉากก่อนหน้าไม่โหลดเลย
+const NEAR = 2.2;
 // ปุ่มในการ์ดแท่นหมุน และแผงควบคุมตอนดูรถเต็มจอ
 const VIEW = { out: 'รอบคัน', cab: 'ห้องคนขับ', cargo: 'ห้องบรรทุก' }, DOOR = { front: 'ประตูหน้า', slide: 'ประตูข้าง', rear: 'ประตูท้าย' };
 function explorer() {
   const c = CARS[sel], pod = main.querySelector('.card.pod'); if (slug === 'home' || !c.d3 || !pod || $('exgo')) return;
-  const b = document.createElement('button'); b.id = 'exgo'; b.className = 'btn lime'; b.onclick = () => { if (S?.solids[c.id]?.hasDoors) enter(); else if (failed) { failed = false; pct = 0; setBtn(); getSolid(c, 'open'); } }; pod.querySelector('.trims').before(b);
+  const b = document.createElement('button'); b.id = 'exgo'; b.className = 'btn lime'; b.onclick = () => { if (S?.solids[c.id]?.hasDoors) enter(); else { wantEx = true; getSolid(c); } };
+  pod.querySelector('.trims').before(b);
   if (!$('ex')) { const d = document.createElement('div'); d.id = 'ex'; d.hidden = true; d.innerHTML = `<button id="exout"><svg viewBox="0 0 20 20" width="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>ปิด</button><div><p>ลากเพื่อหมุนดู · ภาพจำลอง 3 มิติ สร้างด้วย AI รายละเอียดอาจต่างจากรถจริง</p><div role="group" aria-label="มุมมอง">${Object.entries(VIEW).map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('')}</div><div role="group" aria-label="ประตู">${Object.entries(DOOR).map(([k, t]) => `<button data-d="${k}">${t}</button>`).join('')}</div></div>`; document.body.append(d);
     d.onclick = e => { const t = e.target.closest('button'); if (!t || !ex) return; const D = S.solids[CARS[sel].id]; if (t.id === 'exout') leave(); else if (t.dataset.v) view(t.dataset.v); else if (t.dataset.d) { D.door(t.dataset.d, !D.doors[t.dataset.d]); marks(); } }; }
   setBtn(); if (navigator.connection?.saveData || document.body.classList.contains('no3d')) b.hidden = true;
@@ -277,8 +265,9 @@ function frame(dt, real = dt) {
   const q = pose(car), k0 = ss(0, .72, p); S.camera(c);
 
   // แท่น
-  const D = S.solids[car.id], sa = Math.atan2(Math.sin(ang), Math.cos(ang));
-  const pa = B.pod ? ss(.35, .95, f) : 0, W0 = S.views[car.views[0]].W; const py = S.podium(pa, W0 * (D ? .86 : .57), D ? sa * pa : -ang * 1.05);
+  if (car.d3 && slug !== 'home' && p > n - NEAR && !jobs.has(car.id) && !failed && !light()) getSolid(car);
+  const D = B.pod && S.solids[car.id] || null, sa = Math.atan2(Math.sin(ang), Math.cos(ang));
+  const pa = B.pod ? ss(.35, .95, f) : 0, W0 = S.views[car.views[0]].W; const py = S.podium(pa, W0 * mix(.57, .86, D ? D.mix : 0), D ? sa * pa : -ang * 1.05);
   if (!drag) { ang += vel * dt; vel *= Math.exp(-dt * 2.6); if (pa > .9 && !calm && !ex && Math.abs(vel) < .12) ang += dt * (D ? .28 : .20); }
   if (pa < .02) { ang = 0; vel = 0; }
 
@@ -292,21 +281,20 @@ function frame(dt, real = dt) {
     if (A.view !== car.views[0] && e < .97 && !A.img) turn(A.view, car.views[0], e); else turn(car.views[j], car.views[(j + 1) % V], h, .28, .72);
   } else if (A && A.view !== B.view && !A.img && !B.img) turn(A.view, B.view, e);
   else { const sway = calm ? 0 : Math.sin(time * .45) * .05; const idle = B.pod && pa > 0 ? Math.sin(ang * 1.5) * .30 * pa : 0; put(A && B.img && !A.img && e < .97 ? A.view : B.view, 1, sway * (1 - L) + idle + px * .10 * L + hv[sel] * -.12 * L - Math.sin(Math.PI * k0) * .20 * (A ? 0 : 1)); }
-  for (const k of CARS) { const m = S.solids[k.id]; if (m && m.mix < 1) m.mix = calm ? 1 : Math.min(1, m.mix + dt / .7); }
-  if (D) { const y0 = car.d3.base, yA = A ? d3n(A).yaw - y0 : 0, yB = d3n(B).yaw - y0;
-    const cutY = A && B && (A.img || !!A.d3.in !== !!B.d3.in && !(A.d3.doors && B.d3.doors)), yaw = mix(yA, yB, cutY ? (A.img || e >= .5 ? 1 : 0) : e) + sa * pa + (calm || ex ? 0 : Math.sin(time * .45) * .03 * (A?.d3?.in || B.d3.in ? 0 : 1) * (1 - L) * (1 - pa)) + px * .10 * L - hv[sel] * .14 * L;
-    D.set(mix(q[0], 0, k0), py, mix(q[1], 0, k0), D.mix, yaw, 100 + (k0 > .02 ? 40 : q[1] * 4));
-    if (D.hasDoors && !ex) { const g = (e > .45 ? B : A || B).d3.doors; for (const x of ['front', 'slide', 'rear']) D.door(x, g === x && p > 1.2 && // ขณะยังเป็นรูปถ่ายไม่ต้องเปิด
-       !(e > .45 ? B : A || B).img); } }
-  if (p > 1.05 && !D) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car), M = S.solids[v.car.id]; if (M?.mix >= 1 || M && id !== v.car.views[0]) { v.set(0, 0, 0, 0, 0, 0); if (w !== sel && id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; M.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } continue; } if (M && w !== sel) { const o = pose(v.car); M.set(o[0] * (1 + (1 - L) * .5), 0, o[1] - (1 - L) * 5, M.mix * (1 - ss(0, .62, 1 - L)), px * .10, 100.5 + o[1] * 4); } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
+  let mx = 0; // ความชัดของรถ 3 มิติ ค่อย ๆ แทนรูปตอนขึ้นแท่น
+  for (const k in S.solids) if (S.solids[k] !== D) S.solids[k].set(0, 0, 0, 0, 0, 0);
+  if (D) { D.mix = calm ? 1 : Math.min(1, D.mix + dt / .7); mx = D.mix * ss(.12, .5, f);
+    D.set(mix(q[0], 0, k0), py, mix(q[1], 0, k0), mx, B.d3.yaw - car.d3.base + sa * pa, 140);
+    if (!ex) for (const x of ['front', 'slide', 'rear']) D.door(x, false); }
+  if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 
-  if (ex) exCam(dt, c, D); const inn = !ex && D?.mix >= 1 && D.hasDoors && p > 1 && (A?.d3?.in || B.d3.in);
-  dipA = inn ? storyIn(A, B, e, D) : 0; $('veil').style.opacity = dipA || ''; S.inside = ex ? ex.mode !== 'out' : !!inn && !!((e < .5 && A && !A.img ? A : B).d3.in); S.render(dt, time);
+  // รูปถ่ายบังเต็มจออยู่ ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
+  if (ex) exCam(dt, c, D); S.inside = !!ex && ex.mode !== 'out'; if (ex || !(A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
 
   // ภาพภายใน เปิดออกจากตำแหน่งประตูแล้วเดินเข้าไป
   for (const el of imgEl.values()) el._on = 0;
-  const show = (s, k, wipe, z) => { const el = want(s.img); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
+  const show = (s, k, wipe, z) => { const el = want(s.img); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; el.style.objectPosition = s.pos || ''; const r = 1 - k;
     el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03).toFixed(4)})`; };
   for (const s of shots.slice(i, i + 4)) if (s.img && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
   for (const el of imgEl.values()) if (!el._on) el.style.visibility = 'hidden';
@@ -350,7 +338,7 @@ async function start3d() {
     const [{ createScene }, meta] = await Promise.all([import('./scene.js'), fetch(ROOT + 'a/cars.json').then(r => r.json())]);
     const s = await createScene($('gl'), meta, CARS, load); const first = CARS[sel].views[0];
     if (slug !== 'home') await s.views[first].load(); else await Promise.all(CARS.map(c => s.views[c.views[0]].load()));
-    S = s; solids(); S.moveSky(EFFECTS.movingSky && !calm && new URLSearchParams(location.search).get('sky') !== '0'); frame(0); if (window.__test) { await Promise.all(Object.values(S.views).map(v => v.load())); setTest(); } document.body.classList.add('on3d');
+    S = s; S.moveSky(EFFECTS.movingSky && !calm && new URLSearchParams(location.search).get('sky') !== '0'); frame(0); if (window.__test) { await Promise.all(Object.values(S.views).map(v => v.load())); setTest(); } document.body.classList.add('on3d');
     // หน้ารุ่นโหลดเฉพาะรถของตัวเองก่อน รถคันอื่นรอจนเครื่องว่างหรือจนกดกลับหน้าแรก
     if (slug !== 'home') { let done = false; const rest = async () => { if (done) return; done = true; for (const c of CARS) await S.views[c.views[0]].load(); }; setTimeout(() => idle(rest), 9000); addEventListener('scroll', rest, { once: true, passive: true }); }
   } catch (err) { console.warn('3D', err); document.body.classList.add('no3d'); }
