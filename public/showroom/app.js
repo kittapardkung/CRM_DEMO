@@ -282,8 +282,8 @@ function frame(dt, real = dt) {
   } else if (A && A.view !== B.view && !A.img && !B.img) turn(A.view, B.view, e);
   else { const sway = calm ? 0 : Math.sin(time * .45) * .05; const idle = B.pod && pa > 0 ? Math.sin(ang * 1.5) * .30 * pa : 0; put(A && B.img && !A.img && e < .97 ? A.view : B.view, 1, sway * (1 - L) + idle + px * .10 * L + hv[sel] * -.12 * L - Math.sin(Math.PI * k0) * .20 * (A ? 0 : 1)); }
   let mx = 0; // ความชัดของรถ 3 มิติ ค่อย ๆ แทนรูปตอนขึ้นแท่น
-  for (const k in S.solids) if (S.solids[k] !== D) S.solids[k].set(0, 0, 0, 0, 0, 0);
-  if (D) { D.mix = calm ? 1 : Math.min(1, D.mix + dt / .7); mx = D.mix * ss(.12, .5, f);
+  for (const k in S.solids) if (S.solids[k] !== D) { S.solids[k].mix = 0; S.solids[k].set(0, 0, 0, 0, 0, 0); }
+  if (D) { D.mix = calm ? +(f > .3) : cl(D.mix + (f > .3 ? 1 : -1) * dt / .3); mx = D.mix;
     D.set(mix(q[0], 0, k0), py, mix(q[1], 0, k0), mx, B.d3.yaw - car.d3.base + sa * pa, 140);
     if (!ex) for (const x of ['front', 'slide', 'rear']) D.door(x, false); }
   if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
