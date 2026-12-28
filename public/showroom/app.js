@@ -303,7 +303,7 @@ function frame(dt, real = dt) {
 }
 /* จอแคบ แบบนิตยสาร (shots ที่มี mag): หน้ากระดาษเลื่อนขึ้นมาทับหน้าก่อน รูปชิดขอบบน ตัวหนังสือใหญ่บนพื้นสีเรียบ */
 const sheets = new Map(), isMag = s => !!s?.mag && narrow();
-function sheetOf(s) { let e = sheets.get(s.img); if (!e) { e = document.createElement('div'); e.className = 'sheet ' + s.mag; const m = new Image(); m.alt = ''; m.decoding = 'async'; m.style.objectPosition = s.pos; m.src = `${ROOT}a/${s.img}.webp`; e.append(m); $('imgs').append(e); sheets.set(s.img, e); } return e; }
+function sheetOf(s) { let e = sheets.get(s.img); if (!e) { e = document.createElement('div'); e.className = 'sheet ' + s.mag; const m = new Image(); m.alt = ''; m.decoding = 'async'; if (s.whole) e.classList.add('whole'); else m.style.objectPosition = s.pos; m.src = `${ROOT}a/${s.mimg || s.img}.webp`; e.append(m); $('imgs').append(e); sheets.set(s.img, e); } return e; }
 function magPages(p) {
   const i = Math.min(Math.floor(p), n - 1), e = ss(.08, .92, p - i), A = shots[i - 1], B = shots[i], H = innerHeight;
   for (const s of shots.slice(i, i + 3)) if (p > .95 && isMag(s)) sheetOf(s);

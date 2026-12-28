@@ -187,3 +187,5 @@ body #secs#secs{display:none}
 .card.mag .big{font-size:min(18vw,104px);line-height:1.08;letter-spacing:-.03em}.card.mag p.t{font-size:23px;line-height:1.35;margin-top:12px;text-wrap:balance}.card.mag p:not(.big):not(.t){font-size:18px;line-height:1.5;margin-top:10px;color:var(--ink);text-wrap:balance}
 .card.mag.onnavy .big,.card.mag.onnavy p.t,.card.mag.onnavy p:not(.big):not(.t){color:#fff}}
 .sheet::after{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(rgba(11,35,69,.62),transparent)}#nav{transition:background .3s,border-color .3s,backdrop-filter .3s}.mg #nav:not(.solid){background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+/* รูปที่มีตัวเลขกำกับ: แสดงเต็มใบใต้เมนู ไม่ตัดขอบ */
+.sheet.whole::before{content:"";position:absolute;inset:0 0 auto;height:var(--ph);background:#fdfdfd}#imgs .sheet.whole img{object-fit:contain;object-position:50% 100%}
