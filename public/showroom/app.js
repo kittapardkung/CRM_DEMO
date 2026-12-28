@@ -12,8 +12,6 @@ let got = .1; const prog = d => { got = Math.min(.95, got + d); const b = $('loa
 /* ---------- สถานะของหน้า ---------- */
 let slug = main.dataset.page, sel = 0, shots = [], n = 0, step = 1, S = null, cards = [], dots = [], p = 0, sy = 0, stopTopics = () => {};
 const intro = { a: 0, b: 0, v: 0, t: 1 };
-const imgEl = new Map();
-function want(f) { let e = imgEl.get(f); if (!e) { e = new Image(); e.alt = ''; $('imgs').append(e); imgEl.set(f, e); e.decoding = 'async'; e.src = `${ROOT}a/${f}.webp`; } return e; }
 // ฉากซูมทุกฉากใช้รูปถ่ายจริง ส่วนรถ 3 มิติขึ้นเฉพาะบนแท่นหมุนฉากสุดท้าย
 function setShots(c) { shots = [...c.shots, { pod: true, view: c.views[0], at: [.5, .55], w: 1.9, side: 'r', d3: c.d3 && { yaw: -.62, p: [0, .2, 0], w: 1.7 } }]; }
 const loadViews = c => c.views.forEach(v => S.views[v].load());
@@ -205,8 +203,6 @@ function solidCam(s, D) {
 function shotCam(s) { const D = s.pod && S.solids[CARS[sel].id]; if (!D) return photoCam(s); const c = solidCam(s, D); return D.mix < 1 ? lerpCam(photoCam(s), c, D.mix) : c; }
 function photoCam(s) {
   const v = S.views[s.view], [fx, fy] = v.pt(...s.at), nar = narrow(); let w = s.w * v.W;
-  // จอแคบ: รูปถ่ายอยู่ในกรอบ ให้กล้องหันไปทางผืนน้ำว่าง ๆ รถจะได้ไม่โผล่หลังรูป
-  if (nar && s.img) { const x = v.W * 2.4; return { x, y: 1.3, dist: S.distFor(v.W * 1.2), z: 0, fx: x, fy: .8, nx: 0, ny: .1 }; }
   if (nar) w = s.pod ? v.W * 1.22 : Math.max(s.w * .72, .5) * v.W; else if (S.aspect < 1.6) w *= 1.05;
   const d = Math.max(S.distFor(w), 2.2), low = fy < .6;
   return { x: fx * (s.w < 1 ? .85 : .3), y: s.pod ? (nar ? 2.3 : 1.5) : low ? .62 : mix(.9, 1.25, cl(fy / 2)), dist: d, z: 0, fx, fy: s.pod ? .85 : fy, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .46 : s.w > 1.4 ? .38 : .28) : s.pod ? -.12 : (s.w > 1.4 ? -.14 : 0) };
@@ -235,14 +231,6 @@ function marks() {
   const d = $('doors'); if (!d) return; const D = S?.solids[CARS[sel].id];
   d.firstChild.textContent = D ? 'แตะเพื่อเปิดหรือปิดประตู ลากที่รถเพื่อหมุน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ' : `กำลังโหลดรถ 3 มิติ ${pct}%`; $('again').hidden = !failed;
   for (const b of d.querySelectorAll('[data-d]')) { b.disabled = !D; b.setAttribute('aria-pressed', !!D?.doors[b.dataset.d]); }
-}
-
-/* จอแคบ: วางรูปทั้งใบในช่องว่างระหว่างปุ่มด้านบนกับการ์ด จึงไม่มีส่วนไหนของรูปหลุดขอบจอ */
-function frameImg(el, s) {
-  const key = narrow() && el.naturalWidth ? `${innerWidth}x${innerHeight}` : ''; if (el._fit === key && el.style.visibility === 'visible') return; el._fit = key;
-  if (!key) { el.style.inset = el.style.width = el.style.height = el.style.borderRadius = ''; return; }
-  const top = $('back').offsetTop + $('back').offsetHeight + 12, room = cards[shots.indexOf(s)].offsetTop - 12 - top, q = el.naturalWidth / el.naturalHeight, w = Math.min(innerWidth - 24, room * q), h = w / q;
-  Object.assign(el.style, { inset: 'auto', left: (innerWidth - w) / 2 + 'px', top: top + (room - h) / 2 + 'px', width: w + 'px', height: h + 'px', borderRadius: '24px' });
 }
 
 /* ---------- วาดหนึ่งเฟรม ---------- */
@@ -287,33 +275,26 @@ function frame(dt, real = dt) {
   if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 
-  // รูปถ่ายบังเต็มจออยู่ (จอกว้าง) ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
-  if (!(isMag(A) && (isMag(B) || f === 0)) && !(!narrow() && A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
-
-  // ภาพภายใน เปิดออกจากตำแหน่งประตูแล้วเดินเข้าไป
-  for (const el of imgEl.values()) el._on = 0;
-  const show = (s, k, wipe, z) => { const el = want(s.img); frameImg(el, s); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
-    el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (narrow() ? 0 : (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03)).toFixed(4)})`; };
-  for (const s of shots.slice(i, i + 4)) if (s.img && !isMag(s) && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img && !isMag(A)) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img && !isMag(B)) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
-  for (const el of imgEl.values()) if (!el._on) el.style.visibility = 'hidden';
+  // หน้ากระดาษบังเต็มจออยู่ ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
+  if (!(isMag(A) && (isMag(B) || f === 0))) S.render(dt, time);
 
   // ป้ายชื่อรถในฉากรวม
   const lb = slug === 'home' ? 1 - ss(.1, .5, scrollY / innerHeight) : 1; $('cars').style.opacity = ss(.75, 1, L) * lb; $('cars').style.visibility = L > .7 && lb > .01 ? 'visible' : 'hidden';
   if (L > .7) CARS.forEach((k, w) => { const v = S.views[k.views[0]], o = pose(k), a = S.project(o[0] - v.W * .46, v.cb * v.H * .93, o[1]), b = S.project(o[0] + v.W * .46, -.16, o[1]); const s = hb[w].style, h = hb[w].lastElementChild.style; h.width = b[0] - a[0] + 'px'; h.height = b[1] - a[1] + 'px'; s.transform = `translate(${((a[0] + b[0]) / 2).toFixed(1)}px,${b[1].toFixed(1)}px)`; s.zIndex = Math.round(o[1] * 10) + 200; });
 }
-/* จอแคบ แบบนิตยสาร (shots ที่มี mag): หน้ากระดาษเลื่อนขึ้นมาทับหน้าก่อน รูปชิดขอบบน ตัวหนังสือใหญ่บนพื้นสีเรียบ */
-const sheets = new Map(), isMag = s => !!s?.mag && narrow();
-function sheetOf(s) { let e = sheets.get(s.img); if (!e) { e = document.createElement('div'); e.className = 'sheet ' + s.mag; const m = new Image(); m.alt = ''; m.decoding = 'async'; if (s.whole) e.classList.add('whole'); else m.style.objectPosition = s.pos; m.src = `${ROOT}a/${s.mimg || s.img}.webp`; e.append(m); $('imgs').append(e); sheets.set(s.img, e); } return e; }
+/* รูปถ่ายจริงแบบนิตยสาร (shots ที่มี mag): หน้ากระดาษเลื่อนขึ้นมาทับหน้าก่อน จอแคบรูปอยู่บน จอกว้างรูปอยู่ข้าง ตัวหนังสือใหญ่บนพื้นสีเรียบ */
+const sheets = new Map(), isMag = s => !!s?.mag;
+function sheetOf(s) { let e = sheets.get(s.img); if (!e) { e = document.createElement('div'); e.className = `sheet ${s.mag} ${s.side}`; const m = new Image(); m.alt = ''; m.decoding = 'async'; if (s.whole) e.classList.add('whole'); else m.style.objectPosition = s.pos; m.src = `${ROOT}a/${s.img}.webp`; e.append(m); $('imgs').append(e); sheets.set(s.img, e); } return e; }
 function magPages(p) {
   const i = Math.min(Math.floor(p), n - 1), e = ss(.08, .92, p - i), A = shots[i - 1], B = shots[i], H = innerHeight;
   for (const s of shots.slice(i, i + 3)) if (p > .95 && isMag(s)) sheetOf(s);
   const put = (s, y, z) => { const el = sheetOf(s); el._on = 1; el.style.zIndex = z; el.style.visibility = 'visible'; el.style.transform = `translate3d(0,${(y * 100).toFixed(3)}%,0)`; el.firstChild.style.transform = `translate3d(0,${(Math.max(0, y) * -22).toFixed(2)}%,0) scale(${(1 + Math.max(0, y) * .12).toFixed(4)})`;
     const c = cards[shots.indexOf(s)].style; c.visibility = 'visible'; c.opacity = 1; c.transform = `translate3d(0,${(y * $('stage').offsetHeight).toFixed(1)}px,0)`; };
   for (const el of sheets.values()) el._on = 0;
-  shots.forEach((s, k) => { cards[k]?.classList.toggle('mag', isMag(s)); cards[k]?.classList.toggle('onnavy', s.mag === 'navy'); if (cards[k]) { cards[k].style.clipPath = ''; if (isMag(s)) cards[k].style.visibility = 'hidden'; } });
+  shots.forEach((s, k) => { if (isMag(s)) { cards[k]?.classList.add('mag'); if (s.mag === 'navy') cards[k]?.classList.add('onnavy'); if (s.big.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, '').length > 9) cards[k]?.classList.add('long'); } if (cards[k]) { cards[k].style.clipPath = ''; if (isMag(s)) cards[k].style.visibility = 'hidden'; } });
   if (isMag(A)) put(A, isMag(B) ? 0 : -e, 1); if (isMag(B) && e > 0) put(B, 1 - e, 2);
   // ตัวหนังสือหน้าก่อนถูกหน้าใหม่ทับไปพร้อมกับรูป
-  if (isMag(B) && e > 0 && A) { const c = cards[i - 1], b = c.offsetTop + c.offsetHeight; c.style.clipPath = `inset(-60px -60px ${Math.max(isMag(A) ? 0 : -60, b - (1 - e) * H).toFixed(1)}px)`; }
+  if (isMag(B) && e > 0 && A) { const c = cards[i - 1], b = c.offsetTop + c.offsetHeight * (narrow() || isMag(A) ? 1 : .5); c.style.clipPath = `inset(-60px -60px ${Math.max(isMag(A) ? 0 : -60, b - (1 - e) * H).toFixed(1)}px)`; }
   for (const el of sheets.values()) if (!el._on) el.style.visibility = 'hidden';
   return isMag(A) ? isMag(B) ? 1 : 1 - e : isMag(B) ? e : 0;
 }
