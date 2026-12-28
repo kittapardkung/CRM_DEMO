@@ -211,8 +211,6 @@ const lerpCam = (a, b, t) => { const o = {}; for (const k in a) o[k] = k === 'di
 
 /* ---------- รถ 3 มิติบนแท่นหมุน: ขึ้นเองเมื่อเลื่อนถึงหัวข้อสุดท้าย ลากหมุนดูภายนอกและเปิดปิดประตูได้ ---------- */
 const jobs = new Map(); let pct = 0, failed = false;
-// at = มุมที่รถหันมาให้เห็นประตูบานนั้น
-const DOOR = { front: ['ประตูหน้า', .1], slide: ['ประตูข้าง', -.75], rear: ['ประตูท้าย', -2.2] };
 const FAR = 9, NEAR = 3.2; // เหลืออีกกี่หัวข้อจึงเริ่มดาวน์โหลด และเริ่มใส่ลงฉาก
 let ahead = null;
 function getSolid(c) {
@@ -222,14 +220,15 @@ function getSolid(c) {
 }
 function podium() {
   const c = CARS[sel], pod = main.querySelector('.card.pod'); if (slug === 'home' || !c.d3 || !pod || navigator.connection?.saveData) return;
-  if (!$('doors')) { const d = document.createElement('div'); d.id = 'doors'; d.innerHTML = `<p role="status"></p><div role="group" aria-label="เปิดปิดประตู">${Object.entries(DOOR).map(([k, [t]]) => `<button data-d="${k}">${t}</button>`).join('')}</div><button id="again" hidden>ลองโหลดอีกครั้ง</button>`; pod.querySelector('.trims').before(d);
-    d.onclick = e => { const t = e.target.closest('button'), D = S?.solids[c.id]; if (t?.id === 'again') return getSolid(c); if (!t || !D) return; const k = t.dataset.d, on = !D.doors[k]; D.door(k, on); vel = 0;
+  const DOOR = c.d3.doors || {}, list = Object.entries(DOOR);
+  if (!$('doors')) { const d = document.createElement('div'); d.id = 'doors'; d.innerHTML = `<p role="status"></p>${list.length ? `<div role="group" aria-label="เปิดปิดประตู">${list.map(([k, [t]]) => `<button data-d="${k}">${t}</button>`).join('')}</div>` : ''}<button id="again" hidden>ลองโหลดอีกครั้ง</button>`; pod.querySelector('.trims').before(d);
+    d.onclick = e => { const t = e.target.closest('button'), D = S?.solids[c.id]; if (t?.id === 'again') return getSolid(c); if (!t?.dataset.d || !D) return; const k = t.dataset.d, on = !D.doors[k]; D.door(k, on); vel = 0;
       if (on) aim = DOOR[k][1]; marks(); }; }
   marks();
 }
 function marks() {
   const d = $('doors'); if (!d) return; const D = S?.solids[CARS[sel].id];
-  d.firstChild.textContent = D ? 'แตะเพื่อเปิดหรือปิดประตู ลากที่รถเพื่อหมุน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ' : `กำลังโหลดรถ 3 มิติ ${pct}%`; $('again').hidden = !failed;
+  d.firstChild.textContent = D ? CARS[sel].d3.doors ? 'แตะเพื่อเปิดหรือปิดประตู ลากที่รถเพื่อหมุน' : 'ลากที่รถเพื่อหมุนดูรอบคัน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ' : `กำลังโหลดรถ 3 มิติ ${pct}%`; $('again').hidden = !failed;
   for (const b of d.querySelectorAll('[data-d]')) { b.disabled = !D; b.setAttribute('aria-pressed', !!D?.doors[b.dataset.d]); }
 }
 
@@ -251,7 +250,7 @@ function frame(dt, real = dt) {
   // ไฟล์ 3 มิติหนัก: ดาวน์โหลดเงียบ ๆ ระหว่างดูหัวข้อก่อนหน้า แล้วค่อยใส่ลงฉากตอนใกล้ถึงแท่น
   if (car.d3 && slug !== 'home' && !navigator.connection?.saveData) { if (p > n - FAR && ahead !== car.id) { ahead = car.id; if (!jobs.has(car.id)) fetch(ROOT + car.d3.open).then(x => x.arrayBuffer()).catch(() => {}); } if (p > n - NEAR && !jobs.has(car.id) && !failed) getSolid(car); }
   const D = B.pod && S.solids[car.id] || null, sa = Math.atan2(Math.sin(ang), Math.cos(ang));
-  const pa = B.pod ? ss(.35, .95, f) : 0, W0 = S.views[car.views[0]].W; const py = S.podium(pa, W0 * mix(.57, .86, D ? D.mix : 0), D ? sa * pa : -ang * 1.05);
+  const pa = B.pod ? ss(.35, .95, f) : 0, W0 = S.views[car.views[0]].W; const py = S.podium(pa, D ? mix(W0 * .57, (D.box[1][2] - D.box[0][2]) * D.k * .6, D.mix) : W0 * .57, D ? sa * pa : -ang * 1.05);
   if (!drag) { ang += vel * dt; vel *= Math.exp(-dt * 2.6); if (D && aim !== null) { const g = Math.atan2(Math.sin(aim - ang), Math.cos(aim - ang)); ang += g * (1 - Math.exp(-dt * 3.2)); } else if (pa > .9 && !calm && Math.abs(vel) < .12 && !(D && Object.values(D.doors).some(Boolean))) ang += dt * (D ? .28 : .20); }
   if (pa < .02) { ang = 0; vel = 0; aim = null; }
 
@@ -271,7 +270,7 @@ function frame(dt, real = dt) {
     D.set(mix(q[0], 0, k0), py, mix(q[1], 0, k0), mx, B.d3.yaw - car.d3.base + sa * pa, 140);
   }
   // เลื่อนออกจากแท่นแล้วปิดประตูให้เรียบร้อย
-  if (pa < .02) { const o = S.solids[car.id]; if (o && Object.values(o.doors).some(Boolean)) { for (const x in DOOR) o.door(x, false, true); marks(); } }
+  if (pa < .02) { const o = S.solids[car.id]; if (o && Object.values(o.doors).some(Boolean)) { for (const x in car.d3.doors) o.door(x, false, true); marks(); } }
   if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 

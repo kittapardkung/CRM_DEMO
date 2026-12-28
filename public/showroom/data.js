@@ -10,6 +10,7 @@ export const CARS = [
   {
     id: 'mini', slug: 'mini-ev-gen5', name: 'MINI EV', full: 'WULING MINI EV', kind: 'ซิตี้คาร์ไฟฟ้า 4 ที่นั่ง', from: 329990, h: 1.66,
     desk: [-6.1, 0.5], port: [-2.0, -2.2], views: ['mini', 'm_f34r', 'm_rear', 'm_r34', 'm_side'],
+    d3: { open: 'g/mini.glb', base: -.42 },
     trims: [['LITE', 329990, 'แบตเตอรี่ 16.2 kWh วิ่ง 205 กม. (NEDC)'], ['PRO', 359990, 'แบตเตอรี่ 25.1 kWh วิ่ง 301 กม. (NEDC)']],
     facts: [['301 กม.', 'ระยะวิ่ง PRO (NEDC)'], ['4', 'ที่นั่ง'], ['25.1 kWh', 'แบตเตอรี่ PRO'], ['35 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -28,7 +29,8 @@ export const CARS = [
   {
     id: 'porta', slug: 'porta', name: 'PORTA EV', full: 'WULING PORTA EV', kind: 'รถตู้ไฟฟ้าเพื่อธุรกิจ', from: 659000, h: 2.12,
     // รถ 3 มิติ (GLB) ใช้เฉพาะบนแท่นหมุน: base = องศาตั้งต้นให้ตรงกับรูป ห้ามใช้วัดขนาดจริง
-    d3: { open: 'g/porta-open.glb', base: -.42 },
+    // doors: ชื่อปุ่ม, มุมที่รถหันมาให้เห็นบานนั้น, ชื่อท่าในไฟล์ · matte: ลดเงาสะท้อนบนตัวถัง เพราะผิวโมเดลรุ่นนี้ยังไม่เรียบ
+    d3: { open: 'g/porta-2.glb', base: -.42, matte: true, doors: { front: ['ประตูหน้า', .1, ['open_front_L', 'open_front_R']], slide: ['ประตูข้าง', -.75, ['open_slide_L', 'open_slide_R']], rear: ['ประตูท้าย', -2.2, ['open_rear_L', 'open_rear_R']] } },
     desk: [-3.35, -1.0], port: [-2.6, -20], views: ['porta'],
     trims: [['Standard', 659000, 'พื้นที่บรรทุก 6.5 ลบ.ม. รับประกันแบตเตอรี่ 5 ปี / 200,000 กม.']],
     facts: [['400 กม.', 'ระยะวิ่ง (CLTC)'], ['6.5 ลบ.ม.', 'พื้นที่บรรทุก'], ['1,249 กก.', 'น้ำหนักบรรทุกสูงสุด'], ['30 นาที', 'ชาร์จ DC 30–80%']],
@@ -48,6 +50,7 @@ export const CARS = [
   {
     id: 'darion', slug: 'darion', name: 'DARION', full: 'WULING STARLIGHT DARION EV', kind: 'MPV ไฟฟ้า 7 ที่นั่ง', from: 839000, h: 1.96,
     desk: [0, 1.2], port: [0, 9], views: ['d_f34', 'd_front', 'd_f34r', 'd_r34'],
+    d3: { open: 'g/darion.glb', base: -.42, doors: { left: ['สไลด์ซ้าย', -.75, ['open_slide_L']], right: ['สไลด์ขวา', 1.99, ['open_slide_R']], rear: ['ประตูท้าย', -2.2, ['open_tailgate']] } },
     trims: [['Comfort', 839000, 'Captain Seat แถวสอง จอกลาง 12.8 นิ้ว ADAS Level-2'], ['Premium', 899000, 'ประตูสไลด์ไฟฟ้า 2 ฝั่ง ซันรูฟไฟฟ้า กล้อง 360 องศา']],
     facts: [['540 กม.', 'ระยะวิ่ง (CLTC)'], ['7', 'ที่นั่ง'], ['69.2 kWh', 'แบตเตอรี่'], ['20 นาที', 'ชาร์จ DC 30–80%']],
     shots: [
@@ -68,6 +71,7 @@ export const CARS = [
   {
     id: 'eksion', slug: 'ekxion', name: 'EKXION', full: 'WULING EKXION', kind: 'SUV ไฟฟ้า 3 แถว 7 ที่นั่ง', from: 799000, h: 1.96,
     desk: [3.8, -1.0], port: [2.6, -20], views: ['eksion'],
+    d3: { open: 'g/eksion.glb', base: -.42 },
     trims: [['Comfort', 799000, 'ระบบเชื่อมต่อสมาร์ตโฟน กล้องมองหลัง'], ['Premium', 859000, 'ระบบ ADAS จอคู่ ชุดแต่งรอบคัน']],
     facts: [['530 กม.', 'ระยะวิ่ง (CLTC)'], ['69.2 kWh', 'แบตเตอรี่ LFP'], ['310 Nm', 'แรงบิดสูงสุด'], ['20 นาที', 'ชาร์จ DC 30–80%']],
     shots: [

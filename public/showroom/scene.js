@@ -133,7 +133,7 @@ export async function createScene(canvas, meta, CARS, load) {
   const solids = {};
   async function solid(car, kind, progress) {
     const d = car.d3, { loadCar } = await import('./car3d.js'); const url = canvas.ownerDocument.documentElement.dataset.root + d[kind];
-    const o = await loadCar({ R, scene, skyT, url, height: car.h, base: d.base, mobile, aniso, progress }); if (!rt.depthBuffer) { rt.depthBuffer = true; rt.dispose(); }
+    const o = await loadCar({ R, scene, skyT, url, height: car.h, base: d.base, doors: d.doors, matte: d.matte, mobile, aniso, progress }); if (!rt.depthBuffer) { rt.depthBuffer = true; rt.dispose(); }
     o.kind = kind; o.mix = 0; const old = solids[car.id]; if (old) { o.mix = 1; old.holder.visible = false; old.gone = true; scene.remove(old.holder); old.holder.traverse(m => { m.geometry?.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) m.material?.[k]?.dispose(); m.material?.dispose?.(); }); } return solids[car.id] = o;
   }
   let vw = 1, vh = 1;
