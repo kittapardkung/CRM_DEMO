@@ -205,6 +205,8 @@ function solidCam(s, D) {
 function shotCam(s) { const D = s.pod && S.solids[CARS[sel].id]; if (!D) return photoCam(s); const c = solidCam(s, D); return D.mix < 1 ? lerpCam(photoCam(s), c, D.mix) : c; }
 function photoCam(s) {
   const v = S.views[s.view], [fx, fy] = v.pt(...s.at), nar = narrow(); let w = s.w * v.W;
+  // จอแคบ: รูปถ่ายอยู่ในกรอบ ให้กล้องหันไปทางผืนน้ำว่าง ๆ รถจะได้ไม่โผล่หลังรูป
+  if (nar && s.img) { const x = v.W * 2.4; return { x, y: 1.3, dist: S.distFor(v.W * 1.2), z: 0, fx: x, fy: .8, nx: 0, ny: .1 }; }
   if (nar) w = s.pod ? v.W * 1.22 : Math.max(s.w * .72, .5) * v.W; else if (S.aspect < 1.6) w *= 1.05;
   const d = Math.max(S.distFor(w), 2.2), low = fy < .6;
   return { x: fx * (s.w < 1 ? .85 : .3), y: s.pod ? (nar ? 2.3 : 1.5) : low ? .62 : mix(.9, 1.25, cl(fy / 2)), dist: d, z: 0, fx, fy: s.pod ? .85 : fy, nx: nar ? 0 : s.pod ? -.34 : s.side === 'r' ? -.30 : .30, ny: nar ? (s.pod ? .46 : s.w > 1.4 ? .38 : .28) : s.pod ? -.12 : (s.w > 1.4 ? -.14 : 0) };
@@ -214,7 +216,7 @@ const lerpCam = (a, b, t) => { const o = {}; for (const k in a) o[k] = k === 'di
 /* ---------- รถ 3 มิติบนแท่นหมุน: ขึ้นเองเมื่อเลื่อนถึงหัวข้อสุดท้าย ลากหมุนดูภายนอกและเปิดปิดประตูได้ ---------- */
 const jobs = new Map(); let pct = 0, failed = false;
 // at = มุมที่รถหันมาให้เห็นประตูบานนั้น
-const DOOR = { front: ['ประตูหน้า', -.45], slide: ['ประตูข้าง', -.75], rear: ['ประตูท้าย', -2.2] };
+const DOOR = { front: ['ประตูหน้า', .1], slide: ['ประตูข้าง', -.75], rear: ['ประตูท้าย', -2.2] };
 const FAR = 9, NEAR = 3.2; // เหลืออีกกี่หัวข้อจึงเริ่มดาวน์โหลด และเริ่มใส่ลงฉาก
 let ahead = null;
 function getSolid(c) {
@@ -233,6 +235,14 @@ function marks() {
   const d = $('doors'); if (!d) return; const D = S?.solids[CARS[sel].id];
   d.firstChild.textContent = D ? 'แตะเพื่อเปิดหรือปิดประตู ลากที่รถเพื่อหมุน' : failed ? 'โหลดรถ 3 มิติไม่สำเร็จ' : `กำลังโหลดรถ 3 มิติ ${pct}%`; $('again').hidden = !failed;
   for (const b of d.querySelectorAll('[data-d]')) { b.disabled = !D; b.setAttribute('aria-pressed', !!D?.doors[b.dataset.d]); }
+}
+
+/* จอแคบ: วางรูปทั้งใบในช่องว่างระหว่างปุ่มด้านบนกับการ์ด จึงไม่มีส่วนไหนของรูปหลุดขอบจอ */
+function frameImg(el, s) {
+  const key = narrow() && el.naturalWidth ? `${innerWidth}x${innerHeight}` : ''; if (el._fit === key && el.style.visibility === 'visible') return; el._fit = key;
+  if (!key) { el.style.inset = el.style.width = el.style.height = el.style.borderRadius = ''; return; }
+  const top = $('back').offsetTop + $('back').offsetHeight + 12, room = cards[shots.indexOf(s)].offsetTop - 12 - top, q = el.naturalWidth / el.naturalHeight, w = Math.min(innerWidth - 24, room * q), h = w / q;
+  Object.assign(el.style, { inset: 'auto', left: (innerWidth - w) / 2 + 'px', top: top + (room - h) / 2 + 'px', width: w + 'px', height: h + 'px', borderRadius: '24px' });
 }
 
 /* ---------- วาดหนึ่งเฟรม ---------- */
@@ -277,13 +287,13 @@ function frame(dt, real = dt) {
   if (p > 1.05) loadViews(car); for (const id in S.views) { const v = S.views[id], w = CARS.indexOf(v.car); if (w === sel && mx >= 1) { v.set(0, 0, 0, 0, 0, 0); continue; } if (w === sel) { const o = vis[id]; if (!o) { v.set(0, 0, 0, 0, 0, 0); continue; } const x = mix(q[0], 0, k0), z = mix(q[1], 0, k0); v.set(x, (o.a > 0 ? py : 0), z, o.a, o.yaw, 100 + (o.a < 1 ? 1 : 0) + (k0 > .02 ? 40 : z * 4), o.sx, o.edge, o.side); } else if (id === v.car.views[0]) { const o = pose(v.car), out = 1 - L; v.set(o[0] * (1 + out * .5), 0, o[1] - out * 5, 1 - ss(.0, .62, out), px * .10 + hv[w] * -.14, 100 + o[1] * 4); } else v.set(0, 0, 0, 0, 0, 0); }
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 
-  // รูปถ่ายบังเต็มจออยู่ ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
-  if (!(A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
+  // รูปถ่ายบังเต็มจออยู่ (จอกว้าง) ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
+  if (!(!narrow() && A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
 
   // ภาพภายใน เปิดออกจากตำแหน่งประตูแล้วเดินเข้าไป
   for (const el of imgEl.values()) el._on = 0;
-  const show = (s, k, wipe, z) => { const el = want(s.img); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
-    el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03).toFixed(4)})`; };
+  const show = (s, k, wipe, z) => { const el = want(s.img); frameImg(el, s); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
+    el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (narrow() ? 0 : (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03)).toFixed(4)})`; };
   for (const s of shots.slice(i, i + 4)) if (s.img && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
   for (const el of imgEl.values()) if (!el._on) el.style.visibility = 'hidden';
 
