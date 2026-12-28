@@ -254,7 +254,7 @@ function frame(dt, real = dt) {
   ptr.sx += (ptr.x - ptr.sx) * (1 - Math.exp(-dt * 3)); ptr.sy += (ptr.y - ptr.sy) * (1 - Math.exp(-dt * 3)); 
   const i = Math.min(Math.floor(p), n - 1), f = p - i, e = ss(.16, .86, f), L = 1 - ss(.05, .80, p);
   const A = i === 0 ? null : shots[i - 1], B = shots[i], car = CARS[sel], lc = lineupCam();
-  let c = lerpCam(A ? shotCam(A) : lc, shotCam(B), e);
+  let c = isMag(B) ? A && !isMag(A) ? shotCam(A) : shotCam(B) : isMag(A) ? shotCam(B) : lerpCam(A ? shotCam(A) : lc, shotCam(B), e);
   const px = calm ? 0 : ptr.sx; c.x += px * mix(.10, .45, L); c.fx += px * .1 * L; c.y += (calm ? 0 : -ptr.sy) * .10 + (calm ? 0 : Math.sin(time * .5) * .02); c.y = Math.max(.35, c.y);
   // เล็งรถที่เลือกขณะเคลื่อนเข้าหา
   const q = pose(car), k0 = ss(0, .72, p); S.camera(c);
@@ -288,26 +288,43 @@ function frame(dt, real = dt) {
   hv.forEach((v, w) => hv[w] += ((hover === w ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)));
 
   // รูปถ่ายบังเต็มจออยู่ (จอกว้าง) ไม่ต้องวาดฉากข้างหลังให้เปลืองเครื่อง
-  if (!(!narrow() && A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
+  if (!(isMag(A) && (isMag(B) || f === 0)) && !(!narrow() && A?.img && e < .05 && imgEl.get(A.img)?.complete)) S.render(dt, time);
 
   // ภาพภายใน เปิดออกจากตำแหน่งประตูแล้วเดินเข้าไป
   for (const el of imgEl.values()) el._on = 0;
   const show = (s, k, wipe, z) => { const el = want(s.img); frameImg(el, s); el._on = 1; el.style.visibility = 'visible'; el.style.zIndex = z; const r = 1 - k;
     el.style.clipPath = wipe ? `inset(0 0 0 ${(r * 100).toFixed(2)}%)` : `inset(${(r * 34).toFixed(2)}% ${(r * (s.side === 'l' ? 26 : 44)).toFixed(2)}% ${(r * 30).toFixed(2)}% ${(r * (s.side === 'l' ? 44 : 26)).toFixed(2)}% round ${(r * 60).toFixed(0)}px)`; el.style.opacity = wipe ? 1 : ss(0, .07, k); el.style.transform = `scale(${(1.0 + r * .16 + (narrow() ? 0 : (1 - Math.abs(cl(p - shots.indexOf(s) - 1, -1, 1))) * .03)).toFixed(4)})`; };
-  for (const s of shots.slice(i, i + 4)) if (s.img && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
+  for (const s of shots.slice(i, i + 4)) if (s.img && !isMag(s) && p > (i > 1 ? 0 : 1.05)) want(s.img); if (A?.img && !isMag(A)) show(A, B.img ? 1 : 1 - ss(.05, .55, e), false, 1); if (B.img && !isMag(B)) show(B, A?.img ? ss(.1, .9, e) : ss(.42, 1, e), !!A?.img, 2);
   for (const el of imgEl.values()) if (!el._on) el.style.visibility = 'hidden';
 
   // ป้ายชื่อรถในฉากรวม
   const lb = slug === 'home' ? 1 - ss(.1, .5, scrollY / innerHeight) : 1; $('cars').style.opacity = ss(.75, 1, L) * lb; $('cars').style.visibility = L > .7 && lb > .01 ? 'visible' : 'hidden';
   if (L > .7) CARS.forEach((k, w) => { const v = S.views[k.views[0]], o = pose(k), a = S.project(o[0] - v.W * .46, v.cb * v.H * .93, o[1]), b = S.project(o[0] + v.W * .46, -.16, o[1]); const s = hb[w].style, h = hb[w].lastElementChild.style; h.width = b[0] - a[0] + 'px'; h.height = b[1] - a[1] + 'px'; s.transform = `translate(${((a[0] + b[0]) / 2).toFixed(1)}px,${b[1].toFixed(1)}px)`; s.zIndex = Math.round(o[1] * 10) + 200; });
 }
+/* จอแคบ แบบนิตยสาร (shots ที่มี mag): หน้ากระดาษเลื่อนขึ้นมาทับหน้าก่อน รูปชิดขอบบน ตัวหนังสือใหญ่บนพื้นสีเรียบ */
+const sheets = new Map(), isMag = s => !!s?.mag && narrow();
+function sheetOf(s) { let e = sheets.get(s.img); if (!e) { e = document.createElement('div'); e.className = 'sheet ' + s.mag; const m = new Image(); m.alt = ''; m.decoding = 'async'; m.style.objectPosition = s.pos; m.src = `${ROOT}a/${s.img}.webp`; e.append(m); $('imgs').append(e); sheets.set(s.img, e); } return e; }
+function magPages(p) {
+  const i = Math.min(Math.floor(p), n - 1), e = ss(.08, .92, p - i), A = shots[i - 1], B = shots[i], H = innerHeight;
+  for (const s of shots.slice(i, i + 3)) if (p > .95 && isMag(s)) sheetOf(s);
+  const put = (s, y, z) => { const el = sheetOf(s); el._on = 1; el.style.zIndex = z; el.style.visibility = 'visible'; el.style.transform = `translate3d(0,${(y * 100).toFixed(3)}%,0)`; el.firstChild.style.transform = `translate3d(0,${(Math.max(0, y) * -22).toFixed(2)}%,0) scale(${(1 + Math.max(0, y) * .12).toFixed(4)})`;
+    const c = cards[shots.indexOf(s)].style; c.visibility = 'visible'; c.opacity = 1; c.transform = `translate3d(0,${(y * $('stage').offsetHeight).toFixed(1)}px,0)`; };
+  for (const el of sheets.values()) el._on = 0;
+  shots.forEach((s, k) => { cards[k]?.classList.toggle('mag', isMag(s)); cards[k]?.classList.toggle('onnavy', s.mag === 'navy'); if (cards[k]) { cards[k].style.clipPath = ''; if (isMag(s)) cards[k].style.visibility = 'hidden'; } });
+  if (isMag(A)) put(A, isMag(B) ? 0 : -e, 1); if (isMag(B) && e > 0) put(B, 1 - e, 2);
+  // ตัวหนังสือหน้าก่อนถูกหน้าใหม่ทับไปพร้อมกับรูป
+  if (isMag(B) && e > 0 && A) { const c = cards[i - 1], b = c.offsetTop + c.offsetHeight; c.style.clipPath = `inset(-60px -60px ${Math.max(isMag(A) ? 0 : -60, b - (1 - e) * H).toFixed(1)}px)`; }
+  for (const el of sheets.values()) if (!el._on) el.style.visibility = 'hidden';
+  return isMag(A) ? isMag(B) ? 1 : 1 - e : isMag(B) ? e : 0;
+}
 /* การ์ดเรื่องราว ทำงานได้เองแม้ฉาก 3 มิติยังโหลดไม่เสร็จ */
 function fly(p) {
   const pa = n && slug !== 'home' ? ss(-.65, -.05, p - n) : 0;
   cards.forEach((el, k) => { const d = p - (k + 1), a = k === n - 1 ? ss(-.34, -.08, d) : 1 - ss(.24, .44, Math.abs(d)); el.style.visibility = a > .01 ? 'visible' : 'hidden'; el.style.opacity = a; el.style.transform = narrow() ? `translateY(${((1 - a) * 34).toFixed(1)}px)` : `translateY(calc(-50% + ${(-d * 90 * (a < 1 ? 1 : .3)).toFixed(1)}px))`; });
+  const mg = slug === 'home' ? 0 : magPages(p);
   const pn = $('podn'); if (pn) pn.style.opacity = ss(.8, 1, pa) * (narrow() ? 0 : 1);
   const now = Math.round(p); dots.forEach((b, k) => b.classList.toggle('on', k + 1 === now));
-  const u = ss(.5, .8, p); $('back').style.visibility = $('rail').style.visibility = u > .01 ? 'visible' : 'hidden'; $('back').style.opacity = u; $('rail').style.opacity = u * (narrow() ? 1 - pa : 1);
+  const u = ss(.5, .8, p); $('back').style.visibility = $('rail').style.visibility = u > .01 ? 'visible' : 'hidden'; $('back').style.opacity = u * (1 - ss(.0, .4, mg)); if (mg > .4) $('back').style.visibility = $('rail').style.visibility = 'hidden'; document.body.classList.toggle('mg', mg > .6); $('rail').style.opacity = u * (narrow() ? 1 - pa : 1) * (1 - ss(.0, .4, mg));
   const h = $('hero'); if (h) { const k = cl(scrollY / innerHeight); h.style.opacity = (1 - ss(.05, .5, p)) * (1 - ss(.15, .65, k)); }
 }
 
